@@ -1,0 +1,42 @@
+[
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/xml_file_paths.xml.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/xml/file_paths.xml"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/drawable-xhdpi_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/drawable-xhdpi/ic_my_icon_eenigmapdf.png"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/xml_data_extraction_rules.xml.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/xml/data_extraction_rules.xml"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/mipmap-anydpi-v26_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/mipmap-anydpi-v26/ic_my_icon_eenigmapdf.png"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/drawable-v24_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/drawable-v24/ic_my_icon_eenigmapdf.png"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/drawable-mdpi_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/drawable-mdpi/ic_my_icon_eenigmapdf.png"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/drawable-xxhdpi_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/drawable-xxhdpi/ic_my_icon_eenigmapdf.png"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/xml_backup_rules.xml.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/xml/backup_rules.xml"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/drawable-hdpi_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/drawable-hdpi/ic_my_icon_eenigmapdf.png"
+    },
+    {
+        "merged": "com.eenigma06.eenigmapdf.app-debug-34:/drawable-xxxhdpi_ic_my_icon_eenigmapdf.png.flat",
+        "source": "com.eenigma06.eenigmapdf.app-main-36:/drawable-xxxhdpi/ic_my_icon_eenigmapdf.png"
+    }
+]

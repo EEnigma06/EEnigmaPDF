@@ -1,0 +1,17 @@
+R_DEF: Internal format may change without notice
+local
+color eenigma_blue
+color ink
+color paper
+drawable ic_my_icon_eenigmapdf
+mipmap ic_my_icon_eenigmapdf
+string app_name
+string app_tagline
+string author
+style AppTheme
+style Base.AppTheme
+style Theme.EEnigmaPDF
+style Theme.EEnigmaPDF.Splash
+xml backup_rules
+xml data_extraction_rules
+xml file_paths
