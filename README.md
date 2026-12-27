@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="./Screenshot01.jpg" width="215" alt="EEnigmaPDF - Captura 1" />
-  <img src="./Screenshot02.jpg" width="215" alt="EEnigmaPDF - Captura 2" />
-  <img src="./Screenshot03.jpg" width="215" alt="EEnigmaPDF - Captura 3" />
-  <img src="./Screenshot04.jpg" width="215" alt="EEnigmaPDF - Captura 4" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot01.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 1" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot02.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 2" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot03.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 3" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot04.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 4" />
 </p>
 
 <p align="center">
-  <img src="./Screenshot05.jpg" width="215" alt="EEnigmaPDF - Captura 5" />
-  <img src="./Screenshot06.jpg" width="215" alt="EEnigmaPDF - Captura 6" />
-  <img src="./Screenshot07.jpg" width="215" alt="EEnigmaPDF - Captura 7" />
-  <img src="./Screenshot08.jpg" width="215" alt="EEnigmaPDF - Captura 8" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot05.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 5" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot06.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 6" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot07.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 7" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot08.jpg?v=2" width="215" alt="EEnigmaPDF - Captura 8" />
 </p>
