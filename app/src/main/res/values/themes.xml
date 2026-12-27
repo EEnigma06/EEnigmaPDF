@@ -1,12 +1,13 @@
 <resources>
     <style name="Theme.EEnigmaPDF" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:statusBarColor">@color/ink</item>
-        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:windowBackground">@color/splash_bg</item>
+        <item name="android:statusBarColor">@color/splash_bg</item>
+        <item name="android:navigationBarColor">@color/splash_bg</item>
         <item name="colorPrimary">@color/eenigma_blue</item>
     </style>
     <style name="Theme.EEnigmaPDF.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/ink</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_my_icon_eenigmapdf</item>
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
         <item name="postSplashScreenTheme">@style/Theme.EEnigmaPDF</item>
     </style>
 </resources>

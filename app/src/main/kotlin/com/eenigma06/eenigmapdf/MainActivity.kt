@@ -3,12 +3,14 @@ package com.eenigma06.eenigmapdf
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.Log
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -41,6 +43,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
+    @Volatile private var isPageReady = false
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: Pair<String, String>? = null
     private val saveQueue: ArrayDeque<Pair<String, String>> = ArrayDeque()
@@ -81,13 +84,27 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { !isPageReady }
+        splashScreen.setOnExitAnimationListener { splashView ->
+            splashView.view.animate()
+                .alpha(0f)
+                .scaleX(1.04f)
+                .scaleY(1.04f)
+                .setDuration(220L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction { splashView.remove() }
+                .start()
+        }
         super.onCreate(savedInstanceState)
-        webView = WebView(this)
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.parseColor("#16181D"))
+        }
         setContentView(webView)
         setupWebView()
         setupBackPressedHandler()
         loadStart()
+        webView.postDelayed({ isPageReady = true }, 1500L)
     }
 
     private fun setupBackPressedHandler() {
@@ -248,11 +265,13 @@ class MainActivity : AppCompatActivity() {
                             Log.d(TAG, "Inyección de capas nativas completada (7 archivos)")
                         }
                     }
+                    v?.postDelayed({ isPageReady = true }, 60L) ?: run { isPageReady = true }
                 }
 
                 override fun onReceivedError(v: WebView?, req: WebResourceRequest?, err: WebResourceError?) {
                     super.onReceivedError(v, req, err)
                     Log.e(TAG, "WebView error: ${err?.description} en ${req?.url}")
+                    if (req?.isForMainFrame == true) isPageReady = true
                 }
             }
 
