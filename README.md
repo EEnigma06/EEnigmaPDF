@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./Screenshot00.jpg" width="215" alt="EEnigmaPDF - Captura 1" />
+  <img src="./Screenshot01.jpg" width="215" alt="EEnigmaPDF - Captura 1" />
   <img src="./Screenshot02.jpg" width="215" alt="EEnigmaPDF - Captura 2" />
   <img src="./Screenshot03.jpg" width="215" alt="EEnigmaPDF - Captura 3" />
   <img src="./Screenshot04.jpg" width="215" alt="EEnigmaPDF - Captura 4" />
