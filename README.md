@@ -1,5 +1,13 @@
-![image alt](https://github.com/EEnigma06/EEnigmaPDF/blob/5a04eec7bac468ce2a8df580ff9bca46b59b9d84/Screenshot01.png)
+<p align="center">
+  <img src="./Screenshot01.jpg" width="215" alt="EEnigmaPDF - Captura 1" />
+  <img src="./Screenshot02.jpg" width="215" alt="EEnigmaPDF - Captura 2" />
+  <img src="./Screenshot03.jpg" width="215" alt="EEnigmaPDF - Captura 3" />
+  <img src="./Screenshot04.jpg" width="215" alt="EEnigmaPDF - Captura 4" />
+</p>
 
-![image alt](https://github.com/EEnigma06/EEnigmaPDF/blob/5a04eec7bac468ce2a8df580ff9bca46b59b9d84/Screenshot02.png)
-
-![image alt](https://github.com/EEnigma06/EEnigmaPDF/blob/a4f2e82a86cdb0ae654f24cc48fbe5838361c139/Screenshot03.png)
+<p align="center">
+  <img src="./Screenshot05.jpg" width="215" alt="EEnigmaPDF - Captura 5" />
+  <img src="./Screenshot06.jpg" width="215" alt="EEnigmaPDF - Captura 6" />
+  <img src="./Screenshot07.jpg" width="215" alt="EEnigmaPDF - Captura 7" />
+  <img src="./Screenshot08.jpg" width="215" alt="EEnigmaPDF - Captura 8" />
+</p>
