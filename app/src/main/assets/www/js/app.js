@@ -2916,8 +2916,8 @@
             });
 
             updateButtons();
-            updateStatus('✅ EEnigmaPDF v2.3 listo · 100% local');
-            console.log('[EEnigmaPDF] v2.3 inicializado correctamente.');
+            updateStatus('✅ EEnigmaPDF listo · 100% local');
+            console.log('[EEnigmaPDF] inicializado correctamente.');
         } catch (err) {
             showBannerError('Error al inicializar: ' + err.message);
             console.error('[EEnigmaPDF] Error:', err);
