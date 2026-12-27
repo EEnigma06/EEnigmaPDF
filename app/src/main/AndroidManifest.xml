@@ -17,8 +17,8 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_my_icon_eenigmapdf"
-        android:roundIcon="@drawable/ic_my_icon_eenigmapdf"
+        android:icon="@mipmap/ic_launcher_eenigma"
+        android:roundIcon="@mipmap/ic_launcher_eenigma"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.EEnigmaPDF.Splash">

@@ -1,6 +1,9 @@
 <resources>
-    <color name="ink">#000000</color>
-    <color name="splash_bg">#16181D</color>
-    <color name="paper">#F7F7F5</color>
-    <color name="eenigma_blue">#4169E1</color>
+    <color name="ink">#0D0F14</color>
+    <color name="splash_bg">#0D0F14</color>
+    <color name="paper">#F9F7F4</color>
+    <color name="eenigma_blue">#D97706</color>
+    <color name="eenigma_gold">#F59E0B</color>
+    <color name="eenigma_crimson">#DC2626</color>
+    <color name="eenigma_navy">#1B3B5C</color>
 </resources>

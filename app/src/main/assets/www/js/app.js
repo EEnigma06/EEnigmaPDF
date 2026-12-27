@@ -444,7 +444,7 @@
         currentTheme = theme;
         document.documentElement.setAttribute('data-theme', theme);
         themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
-        if (metaThemeColor) metaThemeColor.setAttribute('content', theme === 'dark' ? '#16181D' : '#4169E1');
+        if (metaThemeColor) metaThemeColor.setAttribute('content', '#0D0F14');
         try { localStorage.setItem('eenigmapdf-theme', theme); } catch (e) {}
     }
     function toggleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); vibrate(16); playSound('click'); }

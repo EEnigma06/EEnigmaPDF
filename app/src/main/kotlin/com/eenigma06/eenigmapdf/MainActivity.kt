@@ -98,7 +98,7 @@ class MainActivity : AppCompatActivity() {
         }
         super.onCreate(savedInstanceState)
         webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#16181D"))
+            setBackgroundColor(Color.parseColor("#0D0F14"))
         }
         setContentView(webView)
         setupWebView()
