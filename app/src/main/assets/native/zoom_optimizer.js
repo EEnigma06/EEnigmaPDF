@@ -1,6 +1,6 @@
 /* EEnigmaPDF · Gobernador de Pellizco v2 · mando total del visor · colofón de EEnigma06 */
 (function () {
-    if (window.__EENIGMA_ZOOM__) return;
+    if (window.__EENIGMA_ZOOM__ || window.__EENIGMA_BUILTIN_GESTURES__) return;
     window.__EENIGMA_ZOOM__ = true;
 
     /* ── Constantes de sensibilidad ── */

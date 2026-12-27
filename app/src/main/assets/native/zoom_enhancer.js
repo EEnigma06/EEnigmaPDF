@@ -1,6 +1,6 @@
 /* EEnigmaPDF · Realce de Zoom v1 · capa sobre setupViewerGestures · colofón de EEnigma06 */
 (function () {
-    if (window.__EENIGMA_ZOOM_ENHANCER__) return;
+    if (window.__EENIGMA_ZOOM_ENHANCER__ || window.__EENIGMA_BUILTIN_GESTURES__) return;
     window.__EENIGMA_ZOOM_ENHANCER__ = true;
 
     /* ── Configuración de oro ── */
@@ -62,7 +62,7 @@
     let lastTapX = 0, lastTapY = 0;
 
     function onViewerReady() {
-        const viewerBody = document.getElementById('viewer-body');
+        const viewerBody = document.getElementById('viewerBody') || document.getElementById('viewer-body');
         if (!viewerBody) return false;
 
         viewerBody.addEventListener('touchstart', function(e) {

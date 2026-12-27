@@ -85,21 +85,23 @@
         btn.id = 'eenigma-mp-toggle';
         btn.textContent = '💳 Mostrar datos Mercado Pago';
         btn.style.cssText = `
+            display: block;
             width: 100%;
-            margin-top: 10px;
-            padding: 10px 14px;
-            border: none;
-            border-radius: 10px;
-            background: rgba(255,255,255,0.12);
-            color: #fff;
+            max-width: 360px;
+            margin: 12px auto 0;
+            padding: 12px 16px;
+            border: 2px solid #009EE3;
+            border-radius: 30px;
+            background: rgba(0, 158, 227, 0.14);
+            color: var(--text-primary, #1F2937);
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
             font-family: system-ui, -apple-system, sans-serif;
-            transition: background 0.2s ease;
+            transition: background 0.2s ease, transform 0.2s ease;
         `;
-        btn.addEventListener('mouseenter', () => { btn.style.background = 'rgba(255,255,255,0.22)'; });
-        btn.addEventListener('mouseleave', () => { btn.style.background = 'rgba(255,255,255,0.12)'; });
+        btn.addEventListener('mouseenter', () => { btn.style.background = 'rgba(0, 158, 227, 0.24)'; });
+        btn.addEventListener('mouseleave', () => { btn.style.background = 'rgba(0, 158, 227, 0.14)'; });
 
         let visible = false;
         btn.addEventListener('click', function(e) {

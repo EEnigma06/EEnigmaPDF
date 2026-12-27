@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var assetLoader: WebViewAssetLoader
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: Pair<String, String>? = null
+    private val saveQueue: ArrayDeque<Pair<String, String>> = ArrayDeque()
 
     private val filePickerLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -76,6 +77,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 toast("Guardado cancelado")
             }
+            processNextQueuedSave()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,11 +93,16 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackPressedHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                webView.evaluateJavascript(
+                    "(function(){return window.__EENIGMA_HANDLE_BACK__ ? !!window.__EENIGMA_HANDLE_BACK__() : false;})()"
+                ) { result ->
+                    if (result == "true") return@evaluateJavascript
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
                 }
             }
         })
@@ -149,7 +156,6 @@ class MainActivity : AppCompatActivity() {
                 allowFileAccess = false
                 allowContentAccess = true
 
-                // ══ ZOOM NATIVO EXTIRPADO ══
                 setSupportZoom(false)
                 builtInZoomControls = false
                 displayZoomControls = false
@@ -159,17 +165,13 @@ class MainActivity : AppCompatActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
 
-            // Sin rebote de overscroll: el sistema ya no cancela el flujo táctil
             overScrollMode = View.OVER_SCROLL_NEVER
             WebView.setWebContentsDebuggingEnabled(true)
 
             // ══ PARCHE DEL TOOLTIP NATIVO ══
-            // El rótulo "Editar" era una vista NATIVA del WebView (cheat-sheet del sistema),
-            // no un elemento del DOM. Consumiendo el long-click, el sistema ya no la dispara.
             setOnLongClickListener { true }
 
             // ══ GUARDIÁN OFFLINE (document-start) ══
-            // Se inyecta ANTES del DOM para integrar librerías locales con fallback CDN.
             runCatching {
                 val guard = assets.open("native/offline_guard.js").bufferedReader().readText()
                 WebViewCompat.addDocumentStartJavaScript(this, guard, setOf(ASSET_ORIGIN))
@@ -179,7 +181,6 @@ class MainActivity : AppCompatActivity() {
             webViewClient = object : WebViewClient() {
 
                 // ══ MAYORDOMO DE ASSETS ══
-                // Sirve PDF.js y jspdf desde la estantería local cuando existen.
                 override fun shouldInterceptRequest(v: WebView?, req: WebResourceRequest): WebResourceResponse? {
                     val url = req.url.toString()
 
@@ -189,6 +190,7 @@ class MainActivity : AppCompatActivity() {
 
                     val localAsset = when {
                         url.contains("pdf.worker") -> "www/lib/pdfjs/pdf.worker.min.js"
+                        url.contains("pdf-lib")    -> "www/lib/pdf-lib/pdf-lib.min.js"
                         url.contains("jspdf")      -> "www/lib/jspdf/jspdf.umd.min.js"
                         url.contains("pdf.min") || url.contains("pdfjs") -> "www/lib/pdfjs/pdf.min.js"
                         else -> null
@@ -224,8 +226,7 @@ class MainActivity : AppCompatActivity() {
                     super.onPageFinished(v, url)
                     if (url?.startsWith(ASSET_ORIGIN + "/") == true) {
                         runCatching {
-                            // ══ CADENA DE INYECCIÓN DE CAPAS ══
-                            // Solo los 7 archivos que existen en su carpeta native/
+                            // ══ CADENA DE INYECCIÓN DE CAPAS (7 archivos) ══
                             val bridge = assets.open("native/eenigma_bridge.js").bufferedReader().readText()
                             v?.evaluateJavascript(bridge, null)
 
@@ -327,14 +328,40 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun queueSave(base64: String, filename: String) {
+        if (pendingSave != null) {
+            saveQueue.addLast(base64 to filename)
+            return
+        }
+        launchSave(base64, filename)
+    }
+
+    private fun processNextQueuedSave() {
+        if (pendingSave == null && saveQueue.isNotEmpty()) {
+            val next = saveQueue.removeFirst()
+            launchSave(next.first, next.second)
+        }
+    }
+
+    private fun launchSave(base64: String, filename: String) {
         pendingSave = base64 to filename
+        val mime = when {
+            filename.endsWith(".pdf", true)  -> "application/pdf"
+            filename.endsWith(".png", true)  -> "image/png"
+            filename.endsWith(".webp", true) -> "image/webp"
+            filename.endsWith(".jpg", true) || filename.endsWith(".jpeg", true) -> "image/jpeg"
+            else -> "application/octet-stream"
+        }
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = if (filename.endsWith(".pdf", true)) "application/pdf" else "application/octet-stream"
+            type = mime
             putExtra(Intent.EXTRA_TITLE, filename)
         }
         runCatching { saveLauncher.launch(intent) }
-            .onFailure { pendingSave = null; toast("Sin gestor de archivos disponible") }
+            .onFailure {
+                pendingSave = null
+                toast("Sin gestor de archivos disponible")
+                processNextQueuedSave()
+            }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

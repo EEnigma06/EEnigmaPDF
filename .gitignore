@@ -1,0 +1,17 @@
+# Build outputs & Gradle cache
+.gradle/
+build/
+app/build/
+captures/
+
+# IDE & Kotlin local state
+.acside/
+.kotlin/
+.idea/
+*.iml
+local.properties
+
+# OS / temporary files
+.DS_Store
+Thumbs.db
+*.log
