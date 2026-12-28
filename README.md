@@ -18,6 +18,9 @@
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
   <img src="https://img.shields.io/badge/Licencia-Gratis_para_siempre-16A34A?style=for-the-badge" alt="Gratis para siempre" />
+  <a href="https://paypal.me/EEnigmaCeroseis">
+    <img src="https://img.shields.io/badge/Apoyar-PayPal-0070BA?style=for-the-badge&logo=paypal&logoColor=FFFFFF" alt="Apoyar vía PayPal" />
+  </a>
 </p>
 
 <p align="center">
@@ -75,6 +78,24 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
 - [`EEnigmaPDF_Launch_Reel_HD.mp4`](./promo/EEnigmaPDF_Launch_Reel_HD.mp4) — Video vertical HD (`1080×1920`, 30 fps).
 - [`EEnigmaPDF_Launch_Banner_16x9.png`](./promo/EEnigmaPDF_Launch_Banner_16x9.png) — Banner panorámico (`1920×1080`).
 - [`EEnigmaPDF_Post_Cuadrado_1x1.png`](./promo/EEnigmaPDF_Post_Cuadrado_1x1.png) — Tarjeta cuadrada (`1080×1080`).
+
+---
+
+## ☕ Apoya el proyecto
+
+**EEnigmaPDF** es **100% gratis, sin anuncios y sin suscripciones**. Si esta app te ahorró tiempo y quieres apoyar para que el proyecto siga creciendo con nuevas herramientas, puedes invitarme un café vía PayPal:
+
+<p align="center">
+  <a href="https://paypal.me/EEnigmaCeroseis">
+    <img src="https://img.shields.io/badge/Invitar_un_Café_vía_PayPal-paypal.me/EEnigmaCeroseis-0070BA?style=for-the-badge&logo=paypal&logoColor=FFFFFF" alt="Invitar un Café vía PayPal" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://paypal.me/EEnigmaCeroseis">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/paypal_qr.jpg" width="210" alt="Código QR de PayPal - Edwin Eduardo Platas" />
+  </a>
+</p>
 
 ---
 
