@@ -7,7 +7,10 @@
     const ACCOUNT = {
         clabe: '722969017491235854',
         beneficiario: 'Edwin Eduardo Platas Gomez',
-        institucion: 'Mercado Pago W'
+        institucion: 'Mercado Pago W',
+        concepto: 'Invitame una Coquita',
+        referencia: '130699',
+        qrSrc: './img/mercadopago_qr.png'
     };
 
     /* ── 1. Construcción del panel de Mercado Pago ── */
@@ -15,30 +18,40 @@
         const panel = document.createElement('div');
         panel.id = 'eenigma-mp-panel';
         panel.style.cssText = `
-            margin-top: 14px;
-            padding: 14px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #009EE3 0%, #007BBF 100%);
+            margin: 14px auto 0;
+            max-width: 380px;
+            padding: 16px;
+            border-radius: 14px;
+            background: linear-gradient(145deg, #009EE3 0%, #006DAA 100%);
             color: #fff;
             font-family: system-ui, -apple-system, sans-serif;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+            box-shadow: 0 8px 24px rgba(0, 110, 170, 0.35);
             display: none;
-            animation: eenigmaFadeIn 0.3s ease;
+            text-align: center;
+            animation: eenigmaFadeIn 0.28s ease;
         `;
 
         panel.innerHTML = `
-            <div style="font-weight:700; font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
-                <span>💳</span> Transferencia Mercado Pago
+            <div style="font-weight:800; font-size:15px; margin-bottom:12px; display:flex; align-items:center; justify-content:center; gap:7px;">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+                <span>Mercado Pago · QR y Transferencia</span>
             </div>
-            <div style="font-size:13px; line-height:1.7;">
-                <div style="margin-bottom:6px;"><b>CLABE:</b> <span id="eenigma-clabe">${ACCOUNT.clabe}</span>
-                    <button id="eenigma-copy-btn" style="
-                        margin-left:6px; padding:2px 8px; border:none; border-radius:6px;
-                        background:rgba(255,255,255,0.25); color:#fff; font-size:11px; cursor:pointer;
-                    ">📋 Copiar</button>
+            <div style="background:#fff; border-radius:12px; padding:10px; display:inline-block; box-shadow:0 4px 14px rgba(0,0,0,0.22); margin-bottom:12px;">
+                <img src="${ACCOUNT.qrSrc}" alt="Código QR Mercado Pago" style="display:block; width:190px; height:190px; border-radius:6px; image-rendering:pixelated;" />
+                <div style="color:#0D0F14; font-size:11px; font-weight:700; margin-top:6px;">Escanea desde Mercado Pago o tu app bancaria</div>
+            </div>
+            <div style="font-size:13px; line-height:1.65; text-align:left; background:rgba(0,0,0,0.16); padding:10px 12px; border-radius:10px;">
+                <div style="margin-bottom:5px; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                    <span><b>CLABE:</b> <span id="eenigma-clabe" style="font-family:ui-monospace,monospace;">${ACCOUNT.clabe}</span></span>
+                    <button id="eenigma-copy-btn" type="button" style="
+                        padding:3px 9px; border:1px solid rgba(255,255,255,0.4); border-radius:7px;
+                        background:rgba(255,255,255,0.2); color:#fff; font-size:11px; font-weight:700; cursor:pointer;
+                    ">Copiar</button>
                 </div>
-                <div style="margin-bottom:4px;"><b>Beneficiario:</b> ${ACCOUNT.beneficiario}</div>
-                <div><b>Institución:</b> ${ACCOUNT.institucion}</div>
+                <div style="margin-bottom:3px;"><b>Beneficiario:</b> ${ACCOUNT.beneficiario}</div>
+                <div style="margin-bottom:3px;"><b>Institución:</b> ${ACCOUNT.institucion}</div>
+                <div style="margin-bottom:3px;"><b>Concepto:</b> ${ACCOUNT.concepto}</div>
+                <div><b>Referencia:</b> ${ACCOUNT.referencia}</div>
             </div>
         `;
 
@@ -83,7 +96,7 @@
     function buildToggleBtn(panel) {
         const btn = document.createElement('button');
         btn.id = 'eenigma-mp-toggle';
-        btn.textContent = '💳 Mostrar datos Mercado Pago';
+        btn.textContent = '💙 Mostrar QR y datos Mercado Pago';
         btn.style.cssText = `
             display: block;
             width: 100%;
@@ -108,7 +121,7 @@
             e.stopPropagation();
             visible = !visible;
             panel.style.display = visible ? 'block' : 'none';
-            btn.textContent = visible ? '🙈 Ocultar datos Mercado Pago' : '💳 Mostrar datos Mercado Pago';
+            btn.textContent = visible ? 'Ocultar Mercado Pago' : '💙 Mostrar QR y datos Mercado Pago';
         });
 
         return btn;

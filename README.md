@@ -83,19 +83,34 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
 
 ## ☕ Apoya el proyecto
 
-**EEnigmaPDF** es **100% gratis, sin anuncios y sin suscripciones**. Si esta app te ahorró tiempo y quieres apoyar para que el proyecto siga creciendo con nuevas herramientas, puedes invitarme un café vía PayPal:
+**EEnigmaPDF** es **100% gratis, sin anuncios y sin suscripciones**. Si esta app te ahorró tiempo y quieres apoyar para que el proyecto siga creciendo con nuevas herramientas, puedes invitarme un café vía **PayPal** o **Mercado Pago**:
 
 <p align="center">
   <a href="https://paypal.me/EEnigmaCeroseis">
     <img src="https://img.shields.io/badge/Invitar_un_Café_vía_PayPal-paypal.me/EEnigmaCeroseis-0070BA?style=for-the-badge&logo=paypal&logoColor=FFFFFF" alt="Invitar un Café vía PayPal" />
   </a>
+  <img src="https://img.shields.io/badge/Mercado_Pago_MX-QR_%2F_CLABE-009EE3?style=for-the-badge&logo=mercadopago&logoColor=FFFFFF" alt="Apoyar vía Mercado Pago" />
 </p>
 
-<p align="center">
-  <a href="https://paypal.me/EEnigmaCeroseis">
-    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/paypal_qr.jpg" width="210" alt="Código QR de PayPal - Edwin Eduardo Platas" />
-  </a>
-</p>
+<table align="center">
+  <tr>
+    <th align="center">PayPal</th>
+    <th align="center">Mercado Pago (México)</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://paypal.me/EEnigmaCeroseis">
+        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/paypal_qr.jpg" width="210" alt="Código QR de PayPal - Edwin Eduardo Platas" />
+      </a><br/>
+      <a href="https://paypal.me/EEnigmaCeroseis"><strong>paypal.me/EEnigmaCeroseis</strong></a>
+    </td>
+    <td align="center">
+      <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" /><br/>
+      <code>CLABE: 722969017491235854</code><br/>
+      <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
