@@ -3,12 +3,18 @@
 </p>
 
 <p align="center">
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=eenigmapdf">
+    <img src="https://img.shields.io/badge/Descargar_en-Orion_Store-7C3AED?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Descargar EEnigmaPDF en Orion Store" />
+  </a>
   <a href="https://github.com/EEnigma06/EEnigmaPDF/releases/latest">
-    <img src="https://img.shields.io/badge/Descargar_APK-GitHub_Releases-F59E0B?style=for-the-badge&logo=android&logoColor=0D0F14" alt="Descargar APK en GitHub" />
+    <img src="https://img.shields.io/badge/Descargar_APK-GitHub_Releases-F59E0B?style=for-the-badge&logo=github&logoColor=0D0F14" alt="Descargar APK en GitHub" />
   </a>
   <a href="https://www.dropbox.com/scl/fo/850evxcxgip65quufg5zf/ABnnsCn-F2z8jyxGyiFCTfU?rlkey=z5onjpldvck46fkbpwui3ej4h&dl=0">
     <img src="https://img.shields.io/badge/Descargar_APK-Dropbox-0061FF?style=for-the-badge&logo=dropbox&logoColor=FFFFFF" alt="Descargar APK en Dropbox" />
   </a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
   <img src="https://img.shields.io/badge/Licencia-Gratis_para_siempre-16A34A?style=for-the-badge" alt="Gratis para siempre" />
