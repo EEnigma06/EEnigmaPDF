@@ -60,16 +60,12 @@
   <a href="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/EEnigmaPDF_Launch_Banner_16x9.png">
     <img src="https://img.shields.io/badge/🖼_Banner_16:9_HD-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Banner 16:9 HD" />
   </a>
-  <a href="https://github.com/EEnigma06/EEnigmaPDF/blob/main/promo/Copys_Redes_Sociales.txt">
-    <img src="https://img.shields.io/badge/📝_Copys_para_Redes-153A54?style=for-the-badge" alt="Copys para Redes" />
-  </a>
 </p>
 
-Todo el kit promocional está disponible en la carpeta [`/promo`](./promo):
+Todo el material visual está disponible en la carpeta [`/promo`](./promo):
 - [`EEnigmaPDF_Launch_Reel_HD.mp4`](./promo/EEnigmaPDF_Launch_Reel_HD.mp4) — Video vertical HD (`1080×1920`, 30 fps) para Reels, TikTok y YouTube Shorts.
 - [`EEnigmaPDF_Launch_Banner_16x9.png`](./promo/EEnigmaPDF_Launch_Banner_16x9.png) — Banner panorámico (`1920×1080`).
 - [`EEnigmaPDF_Post_Cuadrado_1x1.png`](./promo/EEnigmaPDF_Post_Cuadrado_1x1.png) — Tarjeta cuadrada (`1080×1080`) para Instagram y Facebook.
-- [`Copys_Redes_Sociales.txt`](./promo/Copys_Redes_Sociales.txt) — Textos listos para publicar.
 
 ---
 
