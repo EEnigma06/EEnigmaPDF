@@ -108,7 +108,7 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
     </td>
     <td align="center">
       <a href="https://mpago.li/11P8o6i">
-        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
+        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
       </a><br/>
       También puedes aportar en este enlace:<br/>
       <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a><br/>
