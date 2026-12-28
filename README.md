@@ -89,7 +89,9 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
   <a href="https://paypal.me/EEnigmaCeroseis">
     <img src="https://img.shields.io/badge/Invitar_un_Café_vía_PayPal-paypal.me/EEnigmaCeroseis-0070BA?style=for-the-badge&logo=paypal&logoColor=FFFFFF" alt="Invitar un Café vía PayPal" />
   </a>
-  <img src="https://img.shields.io/badge/Mercado_Pago_MX-QR_%2F_CLABE-009EE3?style=for-the-badge&logo=mercadopago&logoColor=FFFFFF" alt="Apoyar vía Mercado Pago" />
+  <a href="https://mpago.li/11P8o6i">
+    <img src="https://img.shields.io/badge/Apoyar_vía_Mercado_Pago-mpago.li/11P8o6i-009EE3?style=for-the-badge&logo=mercadopago&logoColor=FFFFFF" alt="Apoyar vía Mercado Pago" />
+  </a>
 </p>
 
 <table align="center">
@@ -105,7 +107,11 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
       <a href="https://paypal.me/EEnigmaCeroseis"><strong>paypal.me/EEnigmaCeroseis</strong></a>
     </td>
     <td align="center">
-      <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" /><br/>
+      <a href="https://mpago.li/11P8o6i">
+        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
+      </a><br/>
+      También puedes aportar en este enlace:<br/>
+      <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a><br/>
       <code>CLABE: 722969017491235854</code><br/>
       <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub>
     </td>
