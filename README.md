@@ -66,7 +66,7 @@
 </p>
 
 Todo el material visual está disponible en la carpeta [`/promo`](./promo):
-- [`EEnigmaPDF_Launch_Reel_HD.mp4`](./promo/EEnigmaPDF_Launch_Reel_HD.mp4) — Video vertical HD (`1080×1920`, 30 fps) para Reels, TikTok y YouTube Shorts.
+- [`EEnigmaPDF_Launch_Reel_HD.mp4`](./promo/EEnigmaPDF_Launch_Reel_HD.mp4) — Video vertical HD (`1080×1920`, 30 fps).
 - [`EEnigmaPDF_Launch_Banner_16x9.png`](./promo/EEnigmaPDF_Launch_Banner_16x9.png) — Banner panorámico (`1920×1080`).
 - [`EEnigmaPDF_Post_Cuadrado_1x1.png`](./promo/EEnigmaPDF_Post_Cuadrado_1x1.png) — Tarjeta cuadrada (`1080×1080`).
 
