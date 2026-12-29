@@ -130,10 +130,10 @@
       <a href="https://mpago.li/11P8o6i">
         <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
       </a><br/>
-      También puedes aportar directamente desde este enlace:<br/>
-      <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a><br/>
       <code>CLABE: 722969017491235854</code><br/>
-      <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub>
+      <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub><br/>
+      También puedes aportar directamente desde este enlace:<br/>
+      <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a>
     </td>
   </tr>
 </table>
