@@ -1,6 +1,17 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// Cargar configuración privada de firma Release (archivo local ignorado por Git)
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties()
+val hasReleaseKeystore = keystorePropsFile.exists()
+if (hasReleaseKeystore) {
+    FileInputStream(keystorePropsFile).use { keystoreProps.load(it) }
 }
 
 android {
@@ -11,8 +22,8 @@ android {
         applicationId = "com.eenigma06.eenigmapdf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 213          // despertador de caché del lanzador · sello 6
-        versionName = "2.1.0"
+        versionCode = 300          // Lanzamiento oficial v3.0.0 · Release
+        versionName = "3.0.0"
 
         // ── Colofón digital: la firma del artesano cifrada en el binario ──
         buildConfigField("String", "AUTHOR", "\"Edwin Eduardo Platas Gómez\"")
@@ -21,11 +32,38 @@ android {
         buildConfigField("String", "DONATION_URL", "\"https://paypal.me/EEnigmaCeroseis\"")
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                val sf = keystoreProps.getProperty("storeFile")
+                if (!sf.isNullOrBlank()) {
+                    storeFile = file(sf)
+                }
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            isMinifyEnabled = false
+        }
         release {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
