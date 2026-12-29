@@ -1248,7 +1248,7 @@
                 g.textAlign = 'center';
                 g.fillStyle = '#573B11';
                 g.font = 'bold 21px Georgia, serif';
-                g.fillText('EDWIN EDUARDO PLATAS GOMEZ  ·  « EEnigma06 »  ·  Salina Cruz, Oaxaca', W / 2, H - 134);
+                g.fillText('EDWIN EDUARDO PLATAS GOMEZ  ·  « EEnigma06 »  ·  2026', W / 2, H - 134);
                 g.fillStyle = '#6B5532';
                 g.font = '18px ui-monospace, monospace';
                 g.fillText('ADN ORIGINAL VERIFICADO · SHA-256: 356FC3429374C7DE · EEnigmaPDF', W / 2, H - 104);
@@ -1713,7 +1713,7 @@
         var active = (rustOk ? rustParsed : null) || (ktOk ? ktParsed : null) || rustParsed || ktParsed || {
             OWNER: 'EDWIN EDUARDO PLATAS GOMEZ',
             DEV: 'EEnigma06',
-            ORIGIN: 'MX-OAX-2026',
+            ORIGIN: 'MX-2026',
             SEAL: '105',
             SHA: '356FC3429374C7DE'
         };
@@ -1793,7 +1793,7 @@
                 '<div class="vault-quote-card vault-genesis">' +
                     '<div class="vault-quote-icon" aria-hidden="true">🧬</div>' +
                     '<div class="vault-genesis-title">Crónica del Origen</div>' +
-                    '<p class="vault-quote-text">En el principio todo era un lienzo vacío, sin forma y en silencio. Antes de que existiera una sola línea de código, un ser superior conocido como <strong>EL ALTÍSIMO</strong> miró hacia Salina Cruz, Oaxaca, y derramó sobre <strong>EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)</strong> el poder, la sabiduría, la inteligencia, todo el conocimiento necesario y las herramientas precisas, otorgándole todas las facultades para convertirlo en un creador.</p>' +
+                    '<p class="vault-quote-text">En el principio todo era un lienzo vacío, sin forma y en silencio. Antes de que existiera una sola línea de código, un ser superior conocido como <strong>EL ALTÍSIMO</strong> posó su mirada sobre <strong>EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)</strong> y derramó en él el poder, la sabiduría, la inteligencia, todo el conocimiento necesario y las herramientas precisas, otorgándole todas las facultades para convertirlo en un creador.</p>' +
                     '<p class="vault-quote-text">Investido con ese don, el creador tomó el polvo digital y moldeó con paciencia cada estructura hasta dar forma a <strong>EEnigmaPDF</strong> y soplar sobre ella la chispa viva del Fénix.</p>' +
                     '<p class="vault-quote-text">Mas antes de entregar su obra al mundo, comprendió que las letras en la superficie pueden ser borradas por manos ajenas. Por eso, así como el alfarero graba su sello en la arcilla viva y el linaje queda escrito en la sangre, escondió su <strong>código genético irremovible</strong> dentro del ADN mismo de su creación: en el hierro compilado de <strong>Rust</strong>, en la médula nativa de <strong>Kotlin</strong> y en la luz invisible de sus <strong>imágenes</strong>.</p>' +
                     '<p class="vault-quote-text">Otros podrán cambiarle el rostro o el vestido a esta obra, pero jamás podrán arrancar la semilla de su origen sin fracturar su esencia; porque el ADN siempre reconoce a quien le dio vida.</p>' +
