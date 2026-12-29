@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/EEnigmaPDF_Launch_Banner_16x9.png" alt="EEnigmaPDF - Suite Profesional de Edición PDF 100% Local para Android" width="100%" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/eenigmapdf-mark.png" alt="EEnigmaPDF" width="96" />
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/eenigmapdf-wordmark.svg" alt="EEnigmaPDF - Suite Profesional de Edición PDF 100% Local para Android" height="44" />
 </p>
 
 <p align="center">
@@ -98,30 +101,6 @@
 
 ---
 
-## 🎬 Material Promocional y Video de Lanzamiento
-
-<p align="center">
-  <a href="https://github.com/EEnigma06/EEnigmaPDF/blob/main/promo/EEnigmaPDF_Launch_Reel_HD.mp4">
-    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/EEnigmaPDF_Post_Cuadrado_1x1.png" width="420" alt="Ver Video Promocional HD de EEnigmaPDF" />
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/EEnigma06/EEnigmaPDF/blob/main/promo/EEnigmaPDF_Launch_Reel_HD.mp4">
-    <img src="https://img.shields.io/badge/▶_Ver_Video_Promocional_HD_(9:16)-EF4444?style=for-the-badge" alt="Ver Video Promocional HD" />
-  </a>
-  <a href="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/EEnigmaPDF_Launch_Banner_16x9.png">
-    <img src="https://img.shields.io/badge/🖼_Banner_16:9_HD-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Banner 16:9 HD" />
-  </a>
-</p>
-
-Todo el material visual está disponible en la carpeta [`/promo`](./promo):
-- [`EEnigmaPDF_Launch_Reel_HD.mp4`](./promo/EEnigmaPDF_Launch_Reel_HD.mp4) — Video vertical HD (`1080×1920`, 30 fps).
-- [`EEnigmaPDF_Launch_Banner_16x9.png`](./promo/EEnigmaPDF_Launch_Banner_16x9.png) — Banner panorámico (`1920×1080`).
-- [`EEnigmaPDF_Post_Cuadrado_1x1.png`](./promo/EEnigmaPDF_Post_Cuadrado_1x1.png) — Tarjeta cuadrada (`1080×1080`).
-
----
-
 ## ☕ Apoya el proyecto y envía tus sugerencias
 
 **EEnigmaPDF** es **100% gratis, sin anuncios y sin suscripciones**. Si esta aplicación te ahorró tiempo y deseas apoyar su desarrollo continuo, puedes invitarme un café vía **PayPal** o **Mercado Pago**, o escribirme tus recomendaciones a **[eded13000@gmail.com](mailto:eded13000@gmail.com?subject=Recomendaciones%20y%20Agradecimientos)**:
@@ -143,13 +122,13 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
   <tr>
     <td align="center">
       <a href="https://paypal.me/EEnigmaCeroseis">
-        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/paypal_qr.jpg" width="210" alt="Código QR de PayPal - Edwin Eduardo Platas" />
+        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/paypal_qr.jpg" width="210" alt="Código QR de PayPal - Edwin Eduardo Platas" />
       </a><br/>
       <a href="https://paypal.me/EEnigmaCeroseis"><strong>paypal.me/EEnigmaCeroseis</strong></a>
     </td>
     <td align="center">
       <a href="https://mpago.li/11P8o6i">
-        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
+        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
       </a><br/>
       También puedes aportar directamente desde este enlace:<br/>
       <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a><br/>
