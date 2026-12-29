@@ -86,17 +86,17 @@
 ## 📱 Capturas de pantalla
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot01.jpg?v=3" width="215" alt="EEnigmaPDF - Ícono e Inicio" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot02.jpg?v=3" width="215" alt="EEnigmaPDF - Pantalla Principal" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot03.jpg?v=3" width="215" alt="EEnigmaPDF - Vista de Páginas" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot04.jpg?v=3" width="215" alt="EEnigmaPDF - Navegador de Páginas HD" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap01.jpg" width="215" alt="EEnigmaPDF - Captura 01" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap02.jpg" width="215" alt="EEnigmaPDF - Captura 02" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap03.jpg" width="215" alt="EEnigmaPDF - Captura 03" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap04.jpg" width="215" alt="EEnigmaPDF - Captura 04" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot05.jpg?v=3" width="215" alt="EEnigmaPDF - Studio de Edición" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot06.jpg?v=3" width="215" alt="EEnigmaPDF - Menú Archivo" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot07.jpg?v=3" width="215" alt="EEnigmaPDF - Menú Editar" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Screenshot08.jpg?v=3" width="215" alt="EEnigmaPDF - Menú Documento" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap05.jpg" width="215" alt="EEnigmaPDF - Captura 05" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap06.jpg" width="215" alt="EEnigmaPDF - Captura 06" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap07.jpg" width="215" alt="EEnigmaPDF - Captura 07" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap08.jpg" width="215" alt="EEnigmaPDF - Captura 08" />
 </p>
 
 ---
