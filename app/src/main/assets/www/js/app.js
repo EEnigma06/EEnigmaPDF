@@ -862,6 +862,41 @@
         return hrs > 0 ? (hrs + ' h y ' + mins + ' min') : (mins + ' min');
     }
 
+    function renderNextEggRiddleHtml(currentEggNum) {
+        var riddles = {
+            1: {
+                title: '🗝️ Acertijo para el Secreto #2',
+                text: 'En lo más alto del cielo descansa el nombre del Fénix junto a su insignia. Llama a su puerta con el número que lleva su creador en su firma, seis golpes sin pausa, y su ADN oculto responderá.'
+            },
+            2: {
+                title: '🗝️ Acertijo para el Secreto #3',
+                text: 'Donde el sol y la luna se disputan la corona en lo alto, haz que el día y la noche cambien de trono seis veces seguidas. Solo así el Fénix te concederá su eclipse.'
+            },
+            3: {
+                title: '🗝️ Acertijo para el Secreto #4',
+                text: 'Cruza el umbral del rayo donde viven los créditos del artífice. Busca su nombre secreto entre comillas, apoya tu dedo sobre él sin soltarlo durante tres latidos y escucharás la crónica del origen.'
+            },
+            4: {
+                title: '🗝️ Acertijo para el Secreto #5',
+                text: 'Bajo la luz de una pequeña bombilla se guardan consejos para el viajero. Abre y cierra ese cofre diez veces con insistencia: aunque proteste y se asombre, al décimo intento despertarás al Fénix.'
+            },
+            5: {
+                title: '🗝️ Acertijo para el Último Secreto (#6)',
+                text: 'El último sello espera donde se guarda el año y los derechos del creador, al pie de los créditos: llama seis veces sobre esa línea… o bien atrévete a saltar a la página 105, la cifra cuyo eco suma seis.'
+            },
+            6: {
+                title: '🗝️ Cierre del Códice',
+                text: 'Has descifrado todos los acertijos del Fénix. Guarda tu pergamino: el próximo 13 de junio, fecha en que nació el creador, los sellos volverán a despertar.'
+            }
+        };
+        var r = riddles[currentEggNum];
+        if (!r) return '';
+        return '<div class="egg-riddle-box">' +
+            '<div class="egg-riddle-title">' + escapeHtml(r.title) + '</div>' +
+            '<p class="egg-riddle-text">«' + escapeHtml(r.text) + '»</p>' +
+        '</div>';
+    }
+
     function renderEggsProgressHtml() {
         var st = loadEggState();
         var found = st.found;
@@ -1273,6 +1308,7 @@
                         '<div class="sixth-preview-meta">Serie: <strong>' + escapeHtml(parchment.serial) + '</strong> · Próxima reactivación: <strong>' + escapeHtml(parchment.renewStr) + '</strong></div>' +
                     '</div>' +
                     '<p class="sixth-cycle-warn"><strong>Ley del 13 de junio:</strong> Al cerrar esta ventana, los huevos #2 al #6 quedarán sellados y únicamente se reactivarán de forma automática cada <strong>13 de junio</strong>, fecha en que nació el creador. ¡Guarda tu pergamino antes de salir!</p>' +
+                    renderNextEggRiddleHtml(6) +
                     renderEggsProgressHtml() +
                 '</div>';
 
@@ -1576,6 +1612,7 @@
                         (auraOn ? '✨ Aura Dorada activa · Tocar para desactivar' : '✨ Activar Aura Dorada del Fénix') +
                     '</button>' +
                 '</div>' +
+                renderNextEggRiddleHtml(5) +
                 renderEggsProgressHtml() +
             '</div>';
 
@@ -1621,6 +1658,7 @@
                 '<div class="fegg-pill">🥚 HUEVO DE PASCUA #3 · EL ECLIPSE DEL FÉNIX</div>' +
                 '<div class="egg-icon egg-eclipse-orb" aria-hidden="true">🌒</div>' +
                 '<p class="egg-msg">¡Invocaste el Eclipse del Fénix! Alternar entre el día y la noche tantas veces revela a un verdadero explorador curioso. Gracias por probar cada rincón de EEnigmaPDF.</p>' +
+                renderNextEggRiddleHtml(3) +
                 renderEggsProgressHtml() +
             '</div>',
             [
@@ -1762,6 +1800,7 @@
                     '<div class="vault-quote-sign">— EDWIN EDUARDO PLATAS GOMEZ · « EEnigma06 »</div>' +
                 '</div>' +
                 audit.html +
+                renderNextEggRiddleHtml(4) +
                 renderEggsProgressHtml() +
             '</div>';
 
@@ -1841,6 +1880,7 @@
                 '</div>' +
                 audit.html +
                 '<div class="fegg-hash">Sello ' + escapeHtml(active.SEAL || '105') + ' · SHA-256: ' + escapeHtml(active.SHA || '356FC3429374C7DE') + '</div>' +
+                renderNextEggRiddleHtml(2) +
                 renderEggsProgressHtml() +
             '</div>';
 
@@ -1916,6 +1956,7 @@
                 '<div class="egg-icon" aria-hidden="true">☕</div>' +
                 '<p class="egg-msg">No te olvides de ser generoso. El verdadero botón para cerrar este apartado es la misma tacita de café con la que lo abriste.</p>' +
                 '<p class="egg-infinite-note">♾ <strong>Nota secreta:</strong> este es el único huevo de pascua que puedes ver y repetir infinitamente. Los demás secretos se desbloquean en orden secuencial, solo se muestran una vez por ciclo y únicamente se reactivan cada <strong>13 de junio</strong>, fecha en que nació el creador.</p>' +
+                renderNextEggRiddleHtml(1) +
                 renderEggsProgressHtml() +
             '</div>',
             [

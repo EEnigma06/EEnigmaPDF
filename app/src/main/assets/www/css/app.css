@@ -4618,3 +4618,30 @@ html.phoenix-aura .header-brand-mark {
 :root:not([data-theme="dark"]) .creator-mode-status {
     color: #15803D;
 }
+
+
+/* ── Tarjeta de Pista / Acertijo hacia el Siguiente Huevo de Pascua ── */
+.egg-riddle-box {
+    margin: 12px 0 4px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(30, 58, 138, 0.12));
+    border: 1px solid rgba(245, 158, 11, 0.44);
+    text-align: left;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.egg-riddle-title {
+    font-size: 0.75em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--primary);
+    margin-bottom: 5px;
+}
+.egg-riddle-text {
+    margin: 0 !important;
+    font-size: 0.83em !important;
+    line-height: 1.52 !important;
+    font-style: italic;
+    color: var(--text-primary) !important;
+}
