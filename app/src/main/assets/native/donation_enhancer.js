@@ -154,7 +154,7 @@
                 <div style="margin-bottom:3px;"><b>Concepto:</b> ${MP.concepto}</div>
                 <div style="margin-bottom:8px;"><b>Referencia:</b> ${MP.referencia}</div>
                 <div style="border-top:1px solid rgba(255,255,255,0.22); padding-top:8px; margin-top:4px;">
-                    <div style="font-size:12px; opacity:0.95; margin-bottom:6px;">También puedes aportar directo en este enlace:</div>
+                    <div style="font-size:12px; opacity:0.95; margin-bottom:6px;">También puedes aportar directamente desde este enlace:</div>
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
                         <span style="font-family:ui-monospace,monospace; font-size:12.5px;">${MP.displayUrl}</span>
                         <button id="eenigma-mp-copy-link-btn" type="button" style="
@@ -278,8 +278,54 @@
         drawer.appendChild(mpBtn);
         drawer.appendChild(mpPanel);
 
-        container.appendChild(drawer);
-        console.log('[EEnigmaDonation] Botón "Apoya Mi Proyecto" expandible listo');
+        // Botón "Envíame tus sugerencias" conectado directo al correo del autor
+        const suggestBtn = document.createElement('button');
+        suggestBtn.id = 'eenigma-suggest-btn';
+        suggestBtn.type = 'button';
+        suggestBtn.innerHTML =
+            '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
+            '<span>Envíame tus sugerencias</span>';
+        suggestBtn.style.cssText = `
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            max-width: 320px;
+            margin: 12px auto 0;
+            padding: 11px 18px;
+            border: 1.6px solid rgba(245, 158, 11, 0.58);
+            border-radius: 30px;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(217, 119, 6, 0.10) 100%);
+            color: var(--text-primary, #F8FAFC);
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: system-ui, -apple-system, sans-serif;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+            transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+        `;
+        suggestBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const email = 'eded13000@gmail.com';
+            const subject = 'Recomendaciones y Agradecimientos';
+            if (window.EEnigmaBridge && typeof window.EEnigmaBridge.sendSuggestionEmail === 'function') {
+                window.EEnigmaBridge.sendSuggestionEmail(email, subject);
+            } else {
+                window.location.href = 'mailto:' + email + '?subject=' + encodeURIComponent(subject);
+            }
+        });
+
+        // Insertar el cajón de QR y el botón de sugerencias justo debajo de "Apoya Mi Proyecto"
+        if (mainBtn.nextSibling) {
+            container.insertBefore(drawer, mainBtn.nextSibling);
+            container.insertBefore(suggestBtn, drawer.nextSibling);
+        } else {
+            container.appendChild(drawer);
+            container.appendChild(suggestBtn);
+        }
+        console.log('[EEnigmaDonation] Botón "Apoya Mi Proyecto" + "Envíame tus sugerencias" listos');
         return true;
     }
 

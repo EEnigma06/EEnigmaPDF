@@ -27,6 +27,8 @@
 
     var SVG_ICONS = {
         view:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+        studio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>',
+        arch:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>',
         rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
         insert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
         del:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>'
@@ -42,6 +44,8 @@
 
     /* ── Estado ── */
     var pages = [];
+    var sourceDocs = {};
+    var sourceDocSeq = 1;
     var sourceFilename = 'EEnigmaPDF_Documento';
     var insertTargetIndex = -1;
     var navInsertTargetIndex = -1;
@@ -87,6 +91,7 @@
     var progressContainer = el('progressContainer');
     var progressBar = el('progressBar');
     var progressText = el('progressText');
+    var progressPct = el('progressPct');
 
     var navPanel = el('navPanel');
     var navPanelClose = el('navPanelClose');
@@ -110,6 +115,8 @@
     var viewerPrevBtn = el('viewerPrevBtn');
     var viewerNextBtn = el('viewerNextBtn');
     var viewerRotateBtn = el('viewerRotateBtn');
+    var viewerPrintBtn = el('viewerPrintBtn');
+    var viewerArchitectBtn = el('viewerArchitectBtn');
     var viewerStudioBtn = el('viewerStudioBtn');
     var viewerScanBtn = el('viewerScanBtn');
     var viewerZoomIn = el('viewerZoomIn');
@@ -137,11 +144,14 @@
 
     var btnLoadPdf = el('btnLoadPdf');
     var btnAppendPdf = el('btnAppendPdf');
+    var btnScanDoc = el('btnScanDoc');
     var btnImagesPdf = el('btnImagesPdf');
     var btnBlankPage = el('btnBlankPage');
     var btnDocInfo = el('btnDocInfo');
     var btnPdfToImages = el('btnPdfToImages');
     var saveBtn = el('saveBtn');
+    var printBtn = el('printBtn');
+    var headerPrintBtn = el('headerPrintBtn');
     var shareBtn = el('shareBtn');
     var clearBtn = el('clearBtn');
 
@@ -149,6 +159,14 @@
     var redoBtn = el('redoBtn');
     var undoCount = el('undoCount');
     var redoCount = el('redoCount');
+    var workspaceQuickbar = el('workspaceQuickbar');
+    var quickDocMeta = el('quickDocMeta');
+    var quickUndoBtn = el('quickUndoBtn');
+    var quickRedoBtn = el('quickRedoBtn');
+    var quickUndoCount = el('quickUndoCount');
+    var quickRedoCount = el('quickRedoCount');
+    var toolStudio = el('toolStudio');
+    var toolArchitect = el('toolArchitect');
     var toolWatermark = el('toolWatermark');
     var toolPageNumbers = el('toolPageNumbers');
     var toolSignature = el('toolSignature');
@@ -228,23 +246,20 @@
     function vibrate(pat) { try { if (navigator.vibrate) navigator.vibrate(pat || 22); } catch (e) {} }
     function yieldFrame() { return new Promise(function (r) { setTimeout(r, 0); }); }
 
-    var audioContext = null;
-    function playSound(type) {
-        try {
-            if (!audioContext) {
-                var Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                audioContext = new Ctx();
-            }
-            if (audioContext.state === 'suspended') audioContext.resume().catch(function () {});
-            var osc = audioContext.createOscillator();
-            var gain = audioContext.createGain();
-            osc.connect(gain); gain.connect(audioContext.destination);
-            var freq = type === 'success' ? 800 : type === 'error' ? 220 : 600;
-            var dur = type === 'success' ? 0.08 : type === 'error' ? 0.14 : 0.04;
-            osc.frequency.value = freq; gain.gain.value = 0.06;
-            osc.start(); osc.stop(audioContext.currentTime + dur);
-        } catch (e) {}
+    var xpLastSoundAt = 0;
+    var xpLastPct = -1;
+    var xpPingTimer = null;
+
+    function playXpOrb(pct) {
+        if (window.EEnigmaAudio) window.EEnigmaAudio.playXpOrb(pct);
+    }
+
+    function playXpLevelUp() {
+        if (window.EEnigmaAudio) window.EEnigmaAudio.playXpLevelUp();
+    }
+
+    function playSound(type, opts) {
+        if (window.EEnigmaAudio) window.EEnigmaAudio.play(type, opts);
     }
 
     function showToast(msg, type) {
@@ -287,18 +302,42 @@
     }
 
     function showProgress(msg) {
+        progressContainer.classList.remove('is-complete');
         progressContainer.classList.add('active');
         progressText.textContent = msg;
-        progressBar.style.width = '0%';
-        progressBar.textContent = '0%';
+        progressBar.style.width = '4%';
+        if (progressPct) progressPct.textContent = '0%';
+        xpLastPct = 0;
+        xpLastSoundAt = 0;
+        if (window.EEnigmaAudio) window.EEnigmaAudio.resetXpStreak();
     }
     function updateProgress(pct, msg) {
         var p = Math.max(0, Math.min(100, pct));
-        progressBar.style.width = p + '%';
-        progressBar.textContent = Math.round(p) + '%';
+        var rounded = Math.round(p);
+        progressBar.style.width = Math.max(p, 3) + '%';
+        if (progressPct) progressPct.textContent = rounded + '%';
         if (msg) progressText.textContent = msg;
+
+        var now = Date.now();
+        if (p >= 100) {
+            progressContainer.classList.add('is-complete');
+            if (xpLastPct < 100) {
+                playXpLevelUp();
+            }
+            xpLastPct = 100;
+        } else if (p > xpLastPct + 1.5 && (now - xpLastSoundAt) >= 80) {
+            xpLastSoundAt = now;
+            xpLastPct = p;
+            playXpOrb(p);
+            progressBar.classList.add('xp-ping');
+            if (xpPingTimer) clearTimeout(xpPingTimer);
+            xpPingTimer = setTimeout(function () { progressBar.classList.remove('xp-ping'); }, 130);
+        }
     }
-    function hideProgress() { progressContainer.classList.remove('active'); }
+    function hideProgress() {
+        progressContainer.classList.remove('active');
+        progressContainer.classList.remove('is-complete');
+    }
     function updateStatus(msg) { statusBar.textContent = msg; }
 
     function showError(msg) {
@@ -310,10 +349,15 @@
 
     function updateButtons() {
         var has = pages.length > 0;
-        [btnDocInfo, btnPdfToImages, saveBtn, shareBtn, clearBtn,
-         toolWatermark, toolPageNumbers, toolSignature, toolFilters, toolRotateAngle, toolCrop, toolDuplicate,
+        [btnDocInfo, btnPdfToImages, saveBtn, printBtn, shareBtn, clearBtn,
+         toolStudio, toolArchitect, toolWatermark, toolPageNumbers, toolSignature, toolFilters, toolRotateAngle, toolCrop, toolDuplicate,
          toolSplit, toolSplitRanges, toolExtract, toolReorder, toolExportImages, toolCompress, toolMetadata
         ].forEach(function (b) { if (b) b.disabled = !has; });
+        if (headerPrintBtn) headerPrintBtn.style.display = has ? 'inline-flex' : 'none';
+        if (workspaceQuickbar) workspaceQuickbar.style.display = has ? 'flex' : 'none';
+        if (quickDocMeta && has) {
+            quickDocMeta.textContent = (sourceFilename || 'Documento') + ' · ' + pages.length + (pages.length === 1 ? ' pág.' : ' págs.');
+        }
 
         updateUndoRedoButtons();
         if (navBadge) {
@@ -336,14 +380,27 @@
     }
 
     function openToolModal(title, htmlBody, buttons) {
-        var html = '<h3>' + escapeHtml(title) + '</h3>' + htmlBody + '<div class="modal-buttons">';
+        var cleanTitle = String(title || '').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '').trim() || title;
+        var multiCls = (buttons && buttons.length >= 3) ? ' tm-footer-multi' : '';
+        var html =
+            '<div class="tm-header">' +
+                '<div class="tm-title-wrap"><span class="tm-accent-dot"></span><h3>' + escapeHtml(cleanTitle) + '</h3></div>' +
+                '<button type="button" class="tm-close-btn" data-tm-close aria-label="Cerrar">✕</button>' +
+            '</div>' +
+            '<div class="tm-body">' + htmlBody + '</div>' +
+            '<div class="tm-footer modal-buttons' + multiCls + '">';
         for (var i = 0; i < buttons.length; i++) {
             var b = buttons[i];
-            html += '<button type="button" class="btn ' + (b.class || 'btn-primary') + '" data-action="' + escapeHtml(b.action) + '">' + escapeHtml(b.label) + '</button>';
+            var icoHtml = b.icon ? '<span class="tm-btn-ico" aria-hidden="true">' + b.icon + '</span>' : '';
+            html += '<button type="button" class="btn ' + (b.class || 'btn-primary') + '" data-action="' + escapeHtml(b.action) + '">' + icoHtml + '<span class="tm-btn-lbl">' + escapeHtml(b.label) + '</span></button>';
         }
         html += '</div>';
+        toolModalContent.className = 'modal-content tool-sheet-pro';
         toolModalContent.innerHTML = html;
         toolModal.classList.add('active');
+
+        var xBtn = toolModalContent.querySelector('[data-tm-close]');
+        if (xBtn) xBtn.addEventListener('click', closeToolModal);
 
         toolModalContent.querySelectorAll('[data-action]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -369,7 +426,15 @@
                 height: p.height,
                 rotation: p.rotation || 0,
                 layers: p.layers ? JSON.parse(JSON.stringify(p.layers)) : [],
-                textBlocks: p.textBlocks || null
+                textBlocks: p.textBlocks || null,
+                sourceDocId: p.sourceDocId || null,
+                sourcePageIndex: typeof p.sourcePageIndex === 'number' ? p.sourcePageIndex : -1,
+                annotations: p.annotations ? JSON.parse(JSON.stringify(p.annotations)) : [],
+                pdfImages: p.pdfImages ? JSON.parse(JSON.stringify(p.pdfImages)) : [],
+                architectItems: p.architectItems ? JSON.parse(JSON.stringify(p.architectItems)) : null,
+                architectModified: !!p.architectModified,
+                architectPreviewUrl: p.architectPreviewUrl || null,
+                rasterDirty: !!p.rasterDirty
             };
         });
     }
@@ -380,7 +445,118 @@
         if (history.length > MAX_HISTORY) history.shift();
         else historyIndex++;
         updateUndoRedoButtons();
+        scheduleSessionSave();
     }
+
+    /* ── Memoria Persistente Local (IndexedDB · sobrevive a cambios de app y cierres en segundo plano) ── */
+    var SESSION_DB_NAME = 'EEnigmaPDF_SessionDB';
+    var SESSION_STORE = 'workspace';
+    var sessionSaveTimer = null;
+
+    function openSessionDb() {
+        return new Promise(function (resolve, reject) {
+            if (typeof indexedDB === 'undefined') { reject(new Error('No IndexedDB')); return; }
+            var req = indexedDB.open(SESSION_DB_NAME, 1);
+            req.onupgradeneeded = function (e) {
+                var db = e.target.result;
+                if (!db.objectStoreNames.contains(SESSION_STORE)) {
+                    db.createObjectStore(SESSION_STORE);
+                }
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error || new Error('IndexedDB error')); };
+        });
+    }
+
+    function persistSessionNow() {
+        if (sessionSaveTimer) { clearTimeout(sessionSaveTimer); sessionSaveTimer = null; }
+        if (!pages || pages.length === 0) {
+            clearSessionDb();
+            return;
+        }
+        try {
+            // Guardar únicamente los sourceDocs actualmente referenciados por pages
+            var usedDocs = {};
+            pages.forEach(function (p) {
+                if (p && p.sourceDocId && sourceDocs[p.sourceDocId]) {
+                    usedDocs[p.sourceDocId] = sourceDocs[p.sourceDocId];
+                }
+            });
+            var payload = {
+                version: 1,
+                savedAt: Date.now(),
+                sourceFilename: sourceFilename,
+                currentPageVisible: currentPageVisible || 0,
+                selectedPages: selectedPages || {},
+                pages: clonePagesShallow(pages),
+                sourceDocs: usedDocs
+            };
+            openSessionDb().then(function (db) {
+                var tx = db.transaction(SESSION_STORE, 'readwrite');
+                tx.objectStore(SESSION_STORE).put(payload, 'active');
+                tx.oncomplete = function () { db.close(); };
+                tx.onerror = function () { db.close(); };
+            }).catch(function () {});
+        } catch (err) {
+            console.warn('[Session] No se pudo guardar sesión:', err);
+        }
+    }
+
+    function scheduleSessionSave() {
+        if (sessionSaveTimer) clearTimeout(sessionSaveTimer);
+        sessionSaveTimer = setTimeout(persistSessionNow, 420);
+    }
+
+    function clearSessionDb() {
+        if (sessionSaveTimer) { clearTimeout(sessionSaveTimer); sessionSaveTimer = null; }
+        openSessionDb().then(function (db) {
+            var tx = db.transaction(SESSION_STORE, 'readwrite');
+            tx.objectStore(SESSION_STORE).delete('active');
+            tx.oncomplete = function () { db.close(); };
+            tx.onerror = function () { db.close(); };
+        }).catch(function () {});
+    }
+
+    function restoreSessionFromDb() {
+        return openSessionDb().then(function (db) {
+            return new Promise(function (resolve) {
+                var tx = db.transaction(SESSION_STORE, 'readonly');
+                var req = tx.objectStore(SESSION_STORE).get('active');
+                req.onsuccess = function () { db.close(); resolve(req.result || null); };
+                req.onerror = function () { db.close(); resolve(null); };
+            });
+        }).then(function (saved) {
+            if (!saved || !saved.pages || !saved.pages.length || pages.length > 0) return false;
+            sourceFilename = saved.sourceFilename || 'EEnigmaPDF_Documento';
+            currentPageVisible = Math.max(0, Math.min(saved.pages.length - 1, saved.currentPageVisible || 0));
+            selectedPages = saved.selectedPages || {};
+            sourceDocs = {};
+            if (saved.sourceDocs) {
+                Object.keys(saved.sourceDocs).forEach(function (k) {
+                    var v = saved.sourceDocs[k];
+                    sourceDocs[k] = v instanceof Uint8Array ? v : new Uint8Array(v);
+                });
+            }
+            pages = saved.pages;
+            history = []; historyIndex = -1;
+            isRestoringHistory = true;
+            history.push(clonePagesShallow(pages));
+            historyIndex = 0;
+            isRestoringHistory = false;
+            refreshAllViews();
+            updateStatus('💾 Sesión recuperada: ' + sourceFilename + ' · ' + pages.length + ' págs.');
+            showToast('Sesión anterior restaurada (' + pages.length + ' págs.)', 'info');
+            return true;
+        }).catch(function () { return false; });
+    }
+
+    window.__EENIGMA_FLUSH_SESSION__ = function () {
+        try {
+            if (window.EEnigmaArchitect && window.EEnigmaArchitect.flushDraft) window.EEnigmaArchitect.flushDraft();
+            if (window.EEnigmaStudio && window.EEnigmaStudio.flushDraft) window.EEnigmaStudio.flushDraft();
+        } catch (e) {}
+        persistSessionNow();
+    };
     function updateUndoRedoButtons() {
         var uSteps = Math.max(0, historyIndex);
         var rSteps = Math.max(0, history.length - 1 - historyIndex);
@@ -388,6 +564,16 @@
         redoBtn.disabled = rSteps <= 0;
         if (undoCount) undoCount.textContent = uSteps > 0 ? '(' + uSteps + ')' : '';
         if (redoCount) redoCount.textContent = rSteps > 0 ? '(' + rSteps + ')' : '';
+        if (quickUndoBtn) quickUndoBtn.disabled = uSteps <= 0;
+        if (quickRedoBtn) quickRedoBtn.disabled = rSteps <= 0;
+        if (quickUndoCount) {
+            quickUndoCount.textContent = uSteps > 0 ? String(uSteps) : '';
+            quickUndoCount.style.display = uSteps > 0 ? 'inline-flex' : 'none';
+        }
+        if (quickRedoCount) {
+            quickRedoCount.textContent = rSteps > 0 ? String(rSteps) : '';
+            quickRedoCount.style.display = rSteps > 0 ? 'inline-flex' : 'none';
+        }
     }
     function undo() {
         if (historyIndex <= 0) return;
@@ -397,6 +583,7 @@
         selectedPages = {};
         refreshAllViews();
         isRestoringHistory = false;
+        scheduleSessionSave();
         updateStatus('↶ Acción deshecha');
         showToast('Acción deshecha', 'info');
         vibrate(16);
@@ -409,6 +596,7 @@
         selectedPages = {};
         refreshAllViews();
         isRestoringHistory = false;
+        scheduleSessionSave();
         updateStatus('↷ Acción rehecha');
         showToast('Acción rehecha', 'info');
         vibrate(16);
@@ -438,6 +626,9 @@
                 infoBanner.classList.add('open');
                 infoBannerToggle.setAttribute('aria-expanded', 'true');
             }
+            if (localStorage.getItem('eenigmapdf-phoenix-aura') === '1') {
+                document.documentElement.classList.add('phoenix-aura');
+            }
         } catch (e) {}
     }
     function applyTheme(theme) {
@@ -447,7 +638,25 @@
         if (metaThemeColor) metaThemeColor.setAttribute('content', '#0D0F14');
         try { localStorage.setItem('eenigmapdf-theme', theme); } catch (e) {}
     }
-    function toggleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); vibrate(16); playSound('click'); }
+    var themeEggTaps = 0;
+    var themeEggLastTap = 0;
+    function toggleTheme() {
+        applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+        vibrate(16);
+        playSound('click');
+        if (!canTriggerEgg(3)) { themeEggTaps = 0; return; }
+        var now = Date.now();
+        if (now - themeEggLastTap > 2600) themeEggTaps = 0;
+        themeEggLastTap = now;
+        themeEggTaps++;
+        if (themeEggTaps === 4 || themeEggTaps === 5) {
+            vibrate(10);
+            playSound('swatch');
+        } else if (themeEggTaps >= 6) {
+            themeEggTaps = 0;
+            openEclipseEasterEgg();
+        }
+    }
 
     function toggleCredits() {
         var visible = creditsSection.classList.toggle('visible');
@@ -491,6 +700,1242 @@
         vibrate(16);
     }
     function closeDonationPanel() { donationPanel.classList.remove('active'); }
+
+    function parseForensicSeal(raw) {
+        if (!raw || typeof raw !== 'string') return null;
+        var out = {};
+        raw.split('|').forEach(function (part) {
+            var idx = part.indexOf(':');
+            if (idx > 0) out[part.slice(0, idx)] = part.slice(idx + 1);
+        });
+        return (out.OWNER && out.DEV) ? out : null;
+    }
+
+    function verifyPngSealAsync() {
+        return fetch('./img/eenigmapdf-mark.png').then(function (r) {
+            if (!r.ok) return false;
+            return r.arrayBuffer();
+        }).then(function (buf) {
+            if (!buf) return false;
+            var u8 = new Uint8Array(buf);
+            // Buscar la huella criptográfica dentro de los bloques tEXt del PNG
+            var needle = '356FC3429374C7DE';
+            var nBytes = [];
+            for (var i = 0; i < needle.length; i++) nBytes.push(needle.charCodeAt(i));
+            for (var p = 0; p <= u8.length - nBytes.length; p++) {
+                var ok = true;
+                for (var j = 0; j < nBytes.length; j++) {
+                    if (u8[p + j] !== nBytes[j]) { ok = false; break; }
+                }
+                if (ok) return true;
+            }
+            return false;
+        }).catch(function () { return false; });
+    }
+
+    /* ── Sistema Secuencial de los 6 Huevos de Pascua + Reactivación Anual cada 13 de Junio ── */
+    var EGGS_STORAGE_KEY = 'eenigmapdf-eggs-v3';
+    var CREATOR_MODE_KEY = 'eenigmapdf-creator-mode';
+
+    function isCreatorInfiniteMode() {
+        try { return localStorage.getItem(CREATOR_MODE_KEY) === '1'; } catch (e) { return false; }
+    }
+
+    function setCreatorInfiniteMode(on) {
+        try {
+            if (on) localStorage.setItem(CREATOR_MODE_KEY, '1');
+            else localStorage.removeItem(CREATOR_MODE_KEY);
+        } catch (e) {}
+        syncCreatorModeBadge();
+    }
+
+    function syncCreatorModeBadge() {
+        var box = el('creatorVaultBox');
+        if (!box) return;
+        var active = isCreatorInfiniteMode();
+        box.classList.toggle('creator-unlocked', active);
+        var badge = el('creatorModeStatus');
+        if (!badge) {
+            badge = document.createElement('div');
+            badge.id = 'creatorModeStatus';
+            badge.className = 'creator-mode-status';
+            box.appendChild(badge);
+        }
+        if (active) {
+            badge.textContent = '🔓 Modo Creador activo: todos los huevos están abiertos indefinidamente. Ingresa el código inverso para sellarlos.';
+            badge.style.display = 'block';
+        } else {
+            badge.textContent = '';
+            badge.style.display = 'none';
+        }
+    }
+
+    function getNextJune13Timestamp(fromMs) {
+        var d = new Date(fromMs || Date.now());
+        var y = d.getFullYear();
+        var june13 = new Date(y, 5, 13, 0, 0, 0, 0).getTime(); // Mes 5 = Junio
+        if ((fromMs || Date.now()) >= june13) {
+            june13 = new Date(y + 1, 5, 13, 0, 0, 0, 0).getTime();
+        }
+        return june13;
+    }
+
+    function formatJune13Label(ts) {
+        var d = new Date(ts || getNextJune13Timestamp(Date.now()));
+        return '13 de junio de ' + d.getFullYear();
+    }
+
+    function formatJune13Short(ts) {
+        var d = new Date(ts || getNextJune13Timestamp(Date.now()));
+        return '13/06/' + d.getFullYear();
+    }
+
+    function loadEggState() {
+        var st = { found: [], cycleCompletedAt: null, nextUnlockAt: null, cyclesCount: 0 };
+        try {
+            var raw = localStorage.getItem(EGGS_STORAGE_KEY);
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.found)) st.found = parsed.found;
+                if (parsed && typeof parsed.cycleCompletedAt === 'number') st.cycleCompletedAt = parsed.cycleCompletedAt;
+                if (parsed && typeof parsed.nextUnlockAt === 'number') st.nextUnlockAt = parsed.nextUnlockAt;
+                if (parsed && typeof parsed.cyclesCount === 'number') st.cyclesCount = parsed.cyclesCount;
+            }
+        } catch (e) {}
+        if (st.cycleCompletedAt && !st.nextUnlockAt) {
+            st.nextUnlockAt = getNextJune13Timestamp(st.cycleCompletedAt);
+        }
+        // Reactivación automática únicamente cada 13 de junio (fecha de nacimiento del creador)
+        if (st.nextUnlockAt && Date.now() >= st.nextUnlockAt) {
+            st.found = [];
+            st.cycleCompletedAt = null;
+            st.nextUnlockAt = null;
+            st.cyclesCount = (st.cyclesCount || 0) + 1;
+            saveEggState(st);
+        }
+        return st;
+    }
+
+    function saveEggState(st) {
+        try { localStorage.setItem(EGGS_STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+    }
+
+    function getFoundEggs() {
+        return loadEggState().found;
+    }
+
+    // Reglas estrictas:
+    // - Si el Modo Creador está activo (código secreto): TODOS los huevos (#1..#6) se pueden abrir indefinidamente.
+    // - En modo normal: Huevo #1 es infinito; Huevos #2 a #6 son secuenciales (#N requiere #(N-1)),
+    //   una sola visualización por ciclo, y únicamente se reactivan cada 13 de junio.
+    function canTriggerEgg(num) {
+        if (num === 1 || isCreatorInfiniteMode()) return true;
+        var st = loadEggState();
+        if (st.cycleCompletedAt) return false;
+        if (st.found.indexOf(num) !== -1) return false;
+        if (st.found.indexOf(num - 1) === -1) return false;
+        return true;
+    }
+
+    function markEggFound(num) {
+        var st = loadEggState();
+        if (isCreatorInfiniteMode()) return st;
+        if (st.cycleCompletedAt && num === 1) return st;
+        if (st.found.indexOf(num) === -1) {
+            st.found.push(num);
+            st.found.sort(function (a, b) { return a - b; });
+        }
+        if (num === 6 && !st.cycleCompletedAt) {
+            st.cycleCompletedAt = Date.now();
+            st.nextUnlockAt = getNextJune13Timestamp(st.cycleCompletedAt);
+        }
+        saveEggState(st);
+        return st;
+    }
+
+    function formatRemainingUntilUnlock(nextUnlockAt) {
+        var rem = Math.max(0, nextUnlockAt - Date.now());
+        var days = Math.floor(rem / 86400000);
+        var hrs = Math.floor((rem % 86400000) / 3600000);
+        if (days > 0) return days + (days === 1 ? ' día' : ' días') + (hrs > 0 ? ' y ' + hrs + ' h' : '');
+        var mins = Math.max(1, Math.floor((rem % 3600000) / 60000));
+        return hrs > 0 ? (hrs + ' h y ' + mins + ' min') : (mins + ' min');
+    }
+
+    function renderEggsProgressHtml() {
+        var st = loadEggState();
+        var found = st.found;
+        var chips = '';
+        for (var i = 1; i <= 6; i++) {
+            var ok = found.indexOf(i) !== -1;
+            var icon = (i === 1 && ok) ? '♾ #' : ((i === 6 && ok) ? '👑 #' : (ok ? '🥚 #' : (i === 6 ? '🔒 #' : '· #')));
+            chips += '<span class="egg-slot ' + (ok ? 'found' : '') + (i === 6 && ok ? ' legendary' : '') + '">' + icon + i + '</span>';
+        }
+        var footerNote = '';
+        if (isCreatorInfiniteMode()) {
+            footerNote = '<div class="egg-master-badge legendary">🔓 Modo Creador activo · Acceso indefinido a los 6 huevos de pascua hasta ingresar el código inverso.</div>';
+        } else if (st.cycleCompletedAt && st.nextUnlockAt) {
+            footerNote =
+                '<div class="egg-master-badge legendary">👑 ¡Leyenda del Sexto Enigma! Completaste los 6 huevos de pascua.</div>' +
+                '<div class="egg-cycle-note">🎂 Se reactivarán solos el <strong>' + escapeHtml(formatJune13Label(st.nextUnlockAt)) + '</strong> (en ' + escapeHtml(formatRemainingUntilUnlock(st.nextUnlockAt)) + ') — fecha en que nació el creador.</div>';
+        } else {
+            var nextNum = Math.min(6, found.length + 1);
+            footerNote = '<div class="egg-cycle-note">Desbloqueo secuencial · Siguiente secreto disponible: <strong>#' + nextNum + '</strong> · Reactivación anual cada 13 de junio.</div>';
+        }
+        return '<div class="egg-tracker">' +
+            '<div class="egg-tracker-lbl">Códice secreto: ' + found.length + ' de 6 descubiertos</div>' +
+            '<div class="egg-slots">' + chips + '</div>' +
+            footerNote +
+        '</div>';
+    }
+
+    /* ── Huevo de Pascua #6 · El Pergamino del Sexto Enigma (PDF Coleccionable HD + Mapa Completo) ── */
+    function wrapCanvasText(ctx, text, maxW) {
+        var words = String(text || '').split(/\s+/);
+        var lines = [], cur = '';
+        for (var i = 0; i < words.length; i++) {
+            var test = cur ? (cur + ' ' + words[i]) : words[i];
+            if (ctx.measureText(test).width > maxW && cur) {
+                lines.push(cur);
+                cur = words[i];
+            } else {
+                cur = test;
+            }
+        }
+        if (cur) lines.push(cur);
+        return lines;
+    }
+
+    function drawCornerOrnament(ctx, cx, cy, flipX, flipY) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(flipX, flipY);
+        ctx.strokeStyle = '#B88212';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 62); ctx.lineTo(0, 0); ctx.lineTo(62, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#E5B23A';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(14, 48); ctx.lineTo(14, 14); ctx.lineTo(48, 14);
+        ctx.stroke();
+        ctx.fillStyle = '#B88212';
+        ctx.beginPath();
+        ctx.moveTo(26, 20); ctx.lineTo(32, 26); ctx.lineTo(26, 32); ctx.lineTo(20, 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function buildSixthEnigmaParchment() {
+        return new Promise(function (resolve) {
+            var W = 1654, H = 2339; // A4 Alta Definición (200 DPI)
+            var c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            var g = c.getContext('2d');
+
+            var now = new Date();
+            var nextJune13Ts = getNextJune13Timestamp(now.getTime());
+            var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+            var dateStr = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear() + ' · ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+            var renewStr = formatJune13Short(nextJune13Ts);
+            var serial = 'ENIGMA06-' + Math.abs((now.getTime() ^ 0x130699) % 899999 + 100000).toString(16).toUpperCase().slice(0, 6) + '-13J';
+
+            var finish = function (logoImg) {
+                // 1) Fondo pergamino imperial marfil-oro cálido con viñeta suave
+                var bg = g.createRadialGradient(W / 2, H * 0.44, 140, W / 2, H / 2, H * 0.72);
+                bg.addColorStop(0, '#FCF8EE');
+                bg.addColorStop(0.65, '#F5EBD3');
+                bg.addColorStop(1, '#E7D4AC');
+                g.fillStyle = bg;
+                g.fillRect(0, 0, W, H);
+
+                // 2) Marca de agua sutil del Fénix al centro
+                if (logoImg) {
+                    g.save();
+                    g.globalAlpha = 0.055;
+                    var wmS = 960;
+                    g.drawImage(logoImg, (W - wmS) / 2, (H - wmS) / 2 - 40, wmS, wmS);
+                    g.restore();
+                }
+
+                // 3) Triple marco ornamental imperial
+                g.strokeStyle = '#2A1D0E';
+                g.lineWidth = 7;
+                g.strokeRect(48, 48, W - 96, H - 96);
+
+                g.strokeStyle = '#C88D12';
+                g.lineWidth = 3.5;
+                g.strokeRect(66, 66, W - 132, H - 132);
+
+                g.strokeStyle = 'rgba(184, 130, 18, 0.45)';
+                g.lineWidth = 1.6;
+                g.strokeRect(80, 80, W - 160, H - 160);
+
+                drawCornerOrnament(g, 92, 92, 1, 1);
+                drawCornerOrnament(g, W - 92, 92, -1, 1);
+                drawCornerOrnament(g, 92, H - 92, 1, -1);
+                drawCornerOrnament(g, W - 92, H - 92, -1, -1);
+
+                // 4) Medallón superior del Fénix
+                var topY = 178;
+                g.save();
+                g.beginPath();
+                g.arc(W / 2, topY, 68, 0, Math.PI * 2);
+                g.fillStyle = '#141720';
+                g.fill();
+                g.lineWidth = 5;
+                g.strokeStyle = '#D99B16';
+                g.stroke();
+                g.lineWidth = 2;
+                g.strokeStyle = '#FEF08A';
+                g.beginPath();
+                g.arc(W / 2, topY, 61, 0, Math.PI * 2);
+                g.stroke();
+                if (logoImg) {
+                    g.drawImage(logoImg, W / 2 - 44, topY - 44, 88, 88);
+                }
+                g.restore();
+
+                // 5) Encabezado solemne
+                g.textAlign = 'center';
+                g.fillStyle = '#9A5B06';
+                g.font = 'bold 25px Georgia, serif';
+                g.fillText('✦  HUEVO DE PASCUA #6  ·  EDICIÓN COLECCIONABLE  ✦', W / 2, 286);
+
+                g.fillStyle = '#1A130A';
+                g.font = 'bold 62px Georgia, serif';
+                g.fillText('EL PERGAMINO DEL SEXTO ENIGMA', W / 2, 358);
+
+                g.fillStyle = '#8B2318';
+                g.font = 'italic bold 28px Georgia, serif';
+                g.fillText('Códice Oficial y Mapa Completo de los 6 Secretos de EEnigmaPDF', W / 2, 404);
+
+                // Divisor ornamental
+                g.strokeStyle = '#C88D12';
+                g.lineWidth = 2.5;
+                g.beginPath();
+                g.moveTo(220, 434); g.lineTo(W / 2 - 36, 434);
+                g.moveTo(W / 2 + 36, 434); g.lineTo(W - 220, 434);
+                g.stroke();
+                g.fillStyle = '#C88D12';
+                g.font = 'bold 28px Georgia, serif';
+                g.fillText('✦', W / 2, 443);
+
+                // 6) Proclamación épica
+                g.fillStyle = '#2B2115';
+                g.font = 'italic 26px Georgia, serif';
+                var proclLines = wrapCanvasText(
+                    g,
+                    'Se certifica solemnemente que el portador de este pergamino ha descifrado en su orden sagrado los seis secretos ocultos en el ADN de EEnigmaPDF, demostrando paciencia, ingenio y una curiosidad digna del Fénix.',
+                    W - 310
+                );
+                var py = 492;
+                proclLines.forEach(function (ln) { g.fillText(ln, W / 2, py); py += 38; });
+
+                // 7) Cinta obsidiana-oro con metadatos del descubridor
+                var ribY = py + 14;
+                var ribH = 104;
+                g.save();
+                g.fillStyle = '#141720';
+                g.beginPath();
+                if (g.roundRect) g.roundRect(140, ribY, W - 280, ribH, 16); else g.rect(140, ribY, W - 280, ribH);
+                g.fill();
+                g.strokeStyle = '#D99B16';
+                g.lineWidth = 2.5;
+                g.stroke();
+
+                var colW = (W - 280) / 3;
+                var cols = [
+                    { k: 'N.º DE SERIE ÚNICO', v: serial },
+                    { k: 'FECHA DE HALLAZGO', v: dateStr },
+                    { k: 'PRÓXIMA REACTIVACIÓN', v: renewStr }
+                ];
+                for (var ci = 0; ci < 3; ci++) {
+                    var cx = 140 + colW * ci + colW / 2;
+                    if (ci > 0) {
+                        g.strokeStyle = 'rgba(217, 155, 22, 0.35)';
+                        g.lineWidth = 1.5;
+                        g.beginPath();
+                        g.moveTo(140 + colW * ci, ribY + 18);
+                        g.lineTo(140 + colW * ci, ribY + ribH - 18);
+                        g.stroke();
+                    }
+                    g.fillStyle = '#FCD34D';
+                    g.font = 'bold 18px Arial, sans-serif';
+                    g.fillText(cols[ci].k, cx, ribY + 39);
+                    g.fillStyle = '#F8FAFC';
+                    g.font = 'bold 25px ui-monospace, monospace';
+                    g.fillText(cols[ci].v, cx, ribY + 78);
+                }
+                g.restore();
+
+                // 8) Título del Mapa Completo
+                var mapTop = ribY + ribH + 58;
+                g.fillStyle = '#1A130A';
+                g.font = 'bold 34px Georgia, serif';
+                g.fillText('MAPA COMPLETO DE LOS 6 HUEVOS DE PASCUA', W / 2, mapTop);
+                g.fillStyle = '#7A5416';
+                g.font = 'italic 22px Georgia, serif';
+                g.fillText('Orden secuencial obligatorio · Solo el #1 es infinito; del #2 al #6 se reactivan cada 13 de junio', W / 2, mapTop + 34);
+
+                // 9) 6 Tarjetas del Códice del Explorador
+                var eggsMap = [
+                    {
+                        n: '#1',
+                        title: 'El Botón Falso (Único infinito)',
+                        how: 'Abre el apartado Apoyo (☕) en la barra inferior y toca la falsa «✕» de la esquina superior derecha. Es el único huevo que siempre podrás ver y repetir.'
+                    },
+                    {
+                        n: '#2',
+                        title: 'Firma Forense (Desbloqueado tras #1)',
+                        how: 'Toca 6 veces rápidas el logotipo «EEnigmaPDF» del encabezado superior para auditar en vivo las 4 capas criptográficas de autoría.'
+                    },
+                    {
+                        n: '#3',
+                        title: 'El Eclipse del Fénix (Desbloqueado tras #2)',
+                        how: 'Alterna 6 veces seguidas el botón de tema (🌙 / ☀️) en el encabezado superior para invocar el destello dorado del eclipse.'
+                    },
+                    {
+                        n: '#4',
+                        title: 'Génesis del Creador (Desbloqueado tras #3)',
+                        how: 'Abre «⚡ Créditos» y mantén presionado 3 segundos el alias « EEnigma06 » para revelar la crónica bíblica del origen y la auditoría genética.'
+                    },
+                    {
+                        n: '#5',
+                        title: 'El Despertar del Fénix (Desbloqueado tras #4)',
+                        how: 'Abre y cierra 10 veces seguidas la barra «💡 Consejos de uso y gestos» hasta despertar al guardián y desbloquear el Aura Dorada.'
+                    },
+                    {
+                        n: '#6',
+                        title: 'El Pergamino del Sexto Enigma (Desbloqueado tras #5)',
+                        how: 'Abre «⚡ Créditos» y toca 6 veces el pie «© 2026 — Todos los derechos reservados», o escribe «105» en «Ir a página» dentro del panel Págs.'
+                    }
+                ];
+
+                var cardY = mapTop + 60;
+                var cardX = 140;
+                var cardW = W - 280;
+                var cardH = 144;
+                var cardGap = 18;
+
+                for (var ei = 0; ei < eggsMap.length; ei++) {
+                    var item = eggsMap[ei];
+                    g.save();
+                    g.fillStyle = ei === 5 ? 'rgba(20, 23, 32, 0.94)' : 'rgba(255, 252, 244, 0.86)';
+                    g.beginPath();
+                    if (g.roundRect) g.roundRect(cardX, cardY, cardW, cardH, 14); else g.rect(cardX, cardY, cardW, cardH);
+                    g.fill();
+                    g.strokeStyle = ei === 5 ? '#E5A91C' : 'rgba(184, 130, 18, 0.55)';
+                    g.lineWidth = ei === 5 ? 3 : 2;
+                    g.stroke();
+
+                    // Medallón numerado
+                    var mx = cardX + 64, my = cardY + cardH / 2;
+                    g.beginPath();
+                    g.arc(mx, my, 38, 0, Math.PI * 2);
+                    g.fillStyle = ei === 5 ? '#D97706' : '#1A130A';
+                    g.fill();
+                    g.lineWidth = 3;
+                    g.strokeStyle = '#F5B82E';
+                    g.stroke();
+
+                    g.textAlign = 'center';
+                    g.fillStyle = ei === 5 ? '#141720' : '#FDE047';
+                    g.font = 'bold 28px Georgia, serif';
+                    g.fillText(item.n, mx, my + 10);
+
+                    // Título y pista
+                    g.textAlign = 'left';
+                    g.fillStyle = ei === 5 ? '#FDE047' : '#7C2D12';
+                    g.font = 'bold 25px Georgia, serif';
+                    g.fillText(item.title, cardX + 124, cardY + 42);
+
+                    g.fillStyle = ei === 5 ? '#E2E8F0' : '#2C2217';
+                    g.font = '22px Arial, sans-serif';
+                    var descLines = wrapCanvasText(g, item.how, cardW - 154);
+                    var dy = cardY + 78;
+                    for (var dl = 0; dl < Math.min(2, descLines.length); dl++) {
+                        g.fillText(descLines[dl], cardX + 124, dy);
+                        dy += 30;
+                    }
+                    g.restore();
+                    cardY += cardH + cardGap;
+                }
+
+                // 10) Pie de página: Nota del 13 de Junio + Sello Lacrado Rojo-Oro
+                var footY = cardY + 24;
+                g.save();
+                g.textAlign = 'left';
+                g.fillStyle = '#7C2D12';
+                g.font = 'bold 24px Georgia, serif';
+                g.fillText('LEY ANUAL DEL 13 DE JUNIO', 148, footY + 26);
+
+                g.fillStyle = '#2B2115';
+                g.font = 'italic 22px Georgia, serif';
+                var cycleLines = wrapCanvasText(
+                    g,
+                    'Una vez revelados los 6 misterios, los huevos #2 al #6 quedan sellados y únicamente se reactivan de forma automática cada 13 de junio, fecha en que nació el creador. Solo el Huevo #1 permanece siempre abierto.',
+                    W - 560
+                );
+                var cyText = footY + 62;
+                cycleLines.forEach(function (ln) { g.fillText(ln, 148, cyText); cyText += 32; });
+
+                // Sello lacrado imperial (derecha)
+                var sx = W - 260, sy = footY + 100;
+                g.beginPath();
+                g.arc(sx, sy, 92, 0, Math.PI * 2);
+                g.fillStyle = '#8B1A1A';
+                g.fill();
+                g.lineWidth = 6;
+                g.strokeStyle = '#D99B16';
+                g.stroke();
+                g.lineWidth = 2;
+                g.strokeStyle = '#FDE68A';
+                g.setLineDash([7, 5]);
+                g.beginPath();
+                g.arc(sx, sy, 78, 0, Math.PI * 2);
+                g.stroke();
+                g.setLineDash([]);
+
+                g.textAlign = 'center';
+                g.fillStyle = '#FDE68A';
+                g.font = 'bold 20px Georgia, serif';
+                g.fillText('SELLO 105', sx, sy - 24);
+                g.font = 'bold 25px Georgia, serif';
+                g.fillText('EEnigma06', sx, sy + 8);
+                g.font = 'bold 18px Arial, sans-serif';
+                g.fillText('13 DE JUNIO', sx, sy + 38);
+                g.restore();
+
+                // Firma final al borde inferior
+                g.textAlign = 'center';
+                g.fillStyle = '#573B11';
+                g.font = 'bold 21px Georgia, serif';
+                g.fillText('EDWIN EDUARDO PLATAS GOMEZ  ·  « EEnigma06 »  ·  Salina Cruz, Oaxaca', W / 2, H - 134);
+                g.fillStyle = '#6B5532';
+                g.font = '18px ui-monospace, monospace';
+                g.fillText('ADN ORIGINAL VERIFICADO · SHA-256: 356FC3429374C7DE · EEnigmaPDF', W / 2, H - 104);
+
+                var dataUrl = c.toDataURL('image/jpeg', 0.94);
+                releaseCanvas(c);
+                resolve({ dataUrl: dataUrl, width: W, height: H, serial: serial, dateStr: dateStr, renewStr: renewStr });
+            };
+
+            loadImage('./img/eenigmapdf-mark.png').then(finish).catch(function () { finish(null); });
+        });
+    }
+
+    function exportParchmentPdf(parchment) {
+        if (!libsReady() || !parchment) return;
+        showProgress('Sellando Pergamino PDF coleccionable...');
+        PDFLib.PDFDocument.create().then(function (pdfDoc) {
+            pdfDoc.setTitle('El Pergamino del Sexto Enigma - EEnigmaPDF');
+            pdfDoc.setAuthor('EDWIN EDUARDO PLATAS GOMEZ (EEnigma06)');
+            pdfDoc.setSubject('Códice Oficial y Mapa Completo de los 6 Huevos de Pascua');
+            pdfDoc.setCreator('EEnigmaPDF · Sello 105');
+            pdfDoc.setProducer('EEnigmaPDF · ADN SHA-256 356FC3429374C7DE');
+            updateProgress(45, 'Incrustando pergamino en HD...');
+            return pdfDoc.embedJpg(dataUrlToBytes(parchment.dataUrl)).then(function (img) {
+                var page = pdfDoc.addPage([595.28, 841.89]); // A4 exacto en puntos
+                page.drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
+                updateProgress(85, 'Generando archivo PDF...');
+                return pdfDoc.save();
+            });
+        }).then(function (bytes) {
+            deliverBytes(bytes, 'Pergamino_Sexto_Enigma_EEnigmaPDF', 'pdf', 'application/pdf');
+            updateProgress(100, '¡Pergamino guardado!');
+            setTimeout(function () {
+                hideProgress();
+                showToast('Pergamino PDF coleccionable listo para guardar', 'success');
+            }, 240);
+        }).catch(function (err) {
+            hideProgress();
+            showError('No se pudo exportar el pergamino: ' + (err && err.message ? err.message : err));
+        });
+    }
+
+    function openSixthEnigmaEasterEgg() {
+        if (!canTriggerEgg(6)) return;
+        markEggFound(6);
+        launchPhoenixSparks();
+        vibrate([25, 45, 25, 45, 35, 55, 55]);
+        playSound('phoenix-fanfare');
+
+        buildSixthEnigmaParchment().then(function (parchment) {
+            var html =
+                '<div class="fegg-wrap fegg-legendary">' +
+                    '<div class="fegg-pill legendary">👑 HUEVO DE PASCUA #6 · EL PERGAMINO DEL SEXTO ENIGMA</div>' +
+                    '<p class="egg-msg">¡Has conquistado el sexto y último misterio de <strong>EEnigmaPDF</strong>! Como tributo eterno, la aplicación ha forjado este <strong>Pergamino PDF coleccionable</strong> con el mapa completo de los 6 secretos.</p>' +
+                    '<div class="sixth-preview-card">' +
+                        '<img src="' + parchment.dataUrl + '" alt="Vista previa del Pergamino del Sexto Enigma" class="sixth-preview-img" />' +
+                        '<div class="sixth-preview-meta">Serie: <strong>' + escapeHtml(parchment.serial) + '</strong> · Próxima reactivación: <strong>' + escapeHtml(parchment.renewStr) + '</strong></div>' +
+                    '</div>' +
+                    '<p class="sixth-cycle-warn"><strong>Ley del 13 de junio:</strong> Al cerrar esta ventana, los huevos #2 al #6 quedarán sellados y únicamente se reactivarán de forma automática cada <strong>13 de junio</strong>, fecha en que nació el creador. ¡Guarda tu pergamino antes de salir!</p>' +
+                    renderEggsProgressHtml() +
+                '</div>';
+
+            var icoSave = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+            var icoOpen = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+
+            openToolModal('👑 ¡Último Huevo! · El Sexto Enigma', html, [
+                { label: 'Cerrar', class: 'btn-secondary', action: 'cancel', handler: closeToolModal },
+                {
+                    label: 'Abrir en editor',
+                    icon: icoOpen,
+                    class: 'btn-teal',
+                    action: 'open_parchment',
+                    handler: function () {
+                        closeToolModal();
+                        pages.push({
+                            dataUrl: parchment.dataUrl,
+                            baseDataUrl: parchment.dataUrl,
+                            width: parchment.width,
+                            height: parchment.height,
+                            rotation: 0,
+                            layers: [],
+                            textBlocks: [],
+                            annotations: [],
+                            pdfImages: [],
+                            rasterDirty: true
+                        });
+                        if (pages.length === 1) sourceFilename = 'Pergamino_Sexto_Enigma_EEnigmaPDF';
+                        saveState();
+                        refreshAllViews();
+                        openViewer(pages.length - 1);
+                        showToast('Pergamino del Sexto Enigma añadido al espacio de trabajo', 'success');
+                    }
+                },
+                {
+                    label: 'Guardar PDF',
+                    icon: icoSave,
+                    class: 'btn-primary',
+                    action: 'save_parchment',
+                    handler: function () { exportParchmentPdf(parchment); }
+                }
+            ]);
+        });
+    }
+
+    /* ── Consola Exclusiva del Creador (Códigos secretos de 6 dígitos · Sin texto plano en JS) ── */
+    function hashCreatorCode(raw) {
+        var digits = String(raw || '').replace(/\D+/g, '');
+        if (digits.length !== 6) return 0;
+        var s = digits + '#EEnigma06#105';
+        var h = 0x811c9dc5;
+        for (var i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 0x01000193) >>> 0;
+        }
+        return h;
+    }
+
+    function verifyCreatorCode(raw) {
+        return hashCreatorCode(raw) === 0x34c6a701;
+    }
+
+    function verifyCreatorSealCode(raw) {
+        return hashCreatorCode(raw) === 0x97a79ab5;
+    }
+
+    function openCreatorMasterDossier() {
+        vibrate([20, 35, 25, 35, 35]);
+        playSound('phoenix-fanfare');
+        var audit = createForensicAuditContext('creator');
+        var st = loadEggState();
+        var nextJune = formatJune13Label(st.nextUnlockAt || getNextJune13Timestamp(Date.now()));
+
+        var html =
+            '<div class="cm-dossier">' +
+                '<div class="fegg-pill legendary">👑 CONSOLA MAESTRA DEL CREADOR · EDWIN EDUARDO PLATAS GOMEZ</div>' +
+                '<p class="cm-intro">Bienvenido, creador <strong>« EEnigma06 »</strong>. Este expediente confidencial concentra el mapa maestro de tus 6 huevos de pascua, su calendario de reactivación y la ubicación exacta de tu ADN forense dentro del proyecto.</p>' +
+
+                '<div class="cm-sec">' +
+                    '<div class="cm-sec-title">1. Mapa maestro de los 6 huevos de pascua (orden secuencial)</div>' +
+                    '<ol class="cm-list">' +
+                        '<li><strong>#1 · El Botón Falso (Único infinito):</strong> Abre <em>Apoyo (☕)</em> en la barra inferior y toca la falsa <strong>✕</strong> de la esquina superior derecha.</li>' +
+                        '<li><strong>#2 · Firma Forense (Tras #1):</strong> Toca <strong>6 veces rápidas</strong> el logotipo <em>EEnigmaPDF</em> en el encabezado superior.</li>' +
+                        '<li><strong>#3 · El Eclipse del Fénix (Tras #2):</strong> Alterna <strong>6 veces seguidas</strong> el botón de tema (<em>🌙 / ☀️</em>) del encabezado.</li>' +
+                        '<li><strong>#4 · Génesis del Creador (Tras #3):</strong> En <em>⚡ Créditos</em>, mantén presionado <strong>3 segundos</strong> el alias <em>« EEnigma06 »</em>.</li>' +
+                        '<li><strong>#5 · El Despertar del Fénix (Tras #4):</strong> Abre y cierra <strong>10 veces seguidas</strong> la barra <em>«💡 Consejos de uso y gestos»</em> (desbloquea el <em>Aura Dorada</em>).</li>' +
+                        '<li><strong>#6 · El Pergamino del Sexto Enigma (Tras #5):</strong> En <em>⚡ Créditos</em>, toca <strong>6 veces</strong> <em>«© 2026 — Todos los derechos reservados»</em> o escribe <strong>105</strong> en <em>Ir a página</em> del panel <em>Págs</em> (genera el PDF coleccionable con mapa completo).</li>' +
+                    '</ol>' +
+                '</div>' +
+
+                '<div class="cm-sec">' +
+                    '<div class="cm-sec-title">2. Calendario de reactivación y Modo Creador</div>' +
+                    '<p class="cm-text">En modo normal, solo el <strong>Huevo #1</strong> es infinito; los huevos <strong>#2 al #6</strong> se revelan en orden estricto, solo una vez por ciclo, y únicamente se reactivan solos cada <strong>13 de junio</strong> (próxima fecha: <strong>' + escapeHtml(nextJune) + '</strong>), fecha en que nació el creador.</p>' +
+                    '<p class="cm-text"><strong>Modo Creador activo:</strong> al ingresar tu código maestro, todos los huevos (#1 al #6) quedan abiertos de forma indefinida y sin restricciones. Cuando quieras volver a sellarlos en modo normal, ingresa el <strong>código inverso</strong> en el mismo apartado de Créditos.</p>' +
+                    renderEggsProgressHtml() +
+                '</div>' +
+
+                '<div class="cm-sec">' +
+                    '<div class="cm-sec-title">3. Dónde está escondido tu ADN en el código (4 capas)</div>' +
+                    '<ul class="cm-dna-list">' +
+                        '<li><strong>Rust WebAssembly (<code>rust_turbo/src/lib.rs</code> → <code>assets/www/wasm/eenigma_turbo.wasm</code>):</strong> tabla cifrada <code>CORE_SEAL_BYTES</code> (XOR con clave rotatoria, cero texto plano en el binario), ligada a <code>turbo_version()</code> y leída por <code>turbo_sig_read()</code>.</li>' +
+                        '<li><strong>Núcleo Kotlin (<code>MainActivity.kt</code> → <code>classes.dex</code>):</strong> arreglo ofuscado <code>CORE_SEAL_TABLE</code> (XOR independiente) decodificado en <code>decodeCoreSeal()</code>, expuesto en <code>EEnigmaBridge.coreSeal()</code> y protegido en <code>proguard-rules.pro</code>.</li>' +
+                        '<li><strong>Imágenes PNG (<code>assets/www/img/eenigmapdf-mark.png</code> y los 9 PNG en <code>res/drawable*</code>):</strong> bloques binarios <code>tEXt</code> (<code>Author</code>, <code>Copyright</code>, <code>Software</code> con CRC32 exacto) incrustados antes de <code>IEND</code> sin alterar ni un píxel.</li>' +
+                        '<li><strong>Logotipo SVG (<code>assets/www/img/eenigmapdf-wordmark.svg</code>):</strong> bloque XML invisible <code>&lt;metadata id="eenigma-seal"&gt;</code> con tu nombre, alias, sello <code>105</code> y huella <code>SHA-256: 356FC3429374C7DE</code>.</li>' +
+                    '</ul>' +
+                '</div>' +
+
+                '<div class="cm-sec cm-sec-warn">' +
+                    '<div class="cm-sec-title">4. Qué pasa si alguien modifica alguna de estas partes</div>' +
+                    '<ul class="cm-dna-list">' +
+                        '<li><strong>Auditoría en vivo (#2 y #4):</strong> si alguien altera el sello en Rust, Kotlin, PNG o SVG, el componente manipulado aparece marcado en rojo (<strong>✕ Alterado / ✕ Modificado</strong>) y el veredicto cambia de <strong>🧬 ADN íntegro</strong> a <strong>⚠️ Alerta genética</strong>.</li>' +
+                        '<li><strong>Binario Rust:</strong> si alteran <code>CORE_SEAL_BYTES</code>, la validación vinculada a <code>turbo_version()</code> pierde la firma canónica <code>300</code> y rompe la verificación criptográfica.</li>' +
+                        '<li><strong>Bloques PNG:</strong> editar los bytes <code>tEXt</code> sin recalcular su <code>CRC32</code> corrompe la imagen; sustituir el PNG sin el sello dispara de inmediato la alerta de modificación.</li>' +
+                        '<li><strong>Protección multicapa:</strong> aunque un copión cambie la pantalla de Créditos o el nombre visible de la app, las demás capas binarias y gráficas conservan tu huella original <code>356FC3429374C7DE</code> como prueba irrefutable de autoría.</li>' +
+                    '</ul>' +
+                '</div>' +
+
+                audit.html +
+            '</div>';
+
+        openToolModal('👑 Consola del Creador · EEnigma06', html, [
+            {
+                label: '🔄 Reiniciar ciclo (Prueba)',
+                class: 'btn-info',
+                action: 'reset_cycle',
+                handler: function () {
+                    saveEggState({ found: [], cycleCompletedAt: null, nextUnlockAt: null, cyclesCount: st.cyclesCount || 0 });
+                    closeToolModal();
+                    showToast('Ciclo de huevos reiniciado para pruebas del creador', 'success');
+                }
+            },
+            { label: '✓ Cerrar consola', class: 'btn-primary', action: 'ok', handler: closeToolModal }
+        ]);
+        runLiveForensicAudit(audit);
+    }
+
+    function bindCreatorAccessBox() {
+        var inp = el('creatorCodeInput');
+        var btn = el('creatorUnlockBtn');
+        var errEl = el('creatorCodeErr');
+        if (!inp || !btn) return;
+        syncCreatorModeBadge();
+
+        function attemptUnlock() {
+            var val = inp.value || '';
+            if (verifyCreatorCode(val)) {
+                inp.value = '';
+                if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+                setCreatorInfiniteMode(true);
+                showToast('Modo Creador activado: todos los huevos abiertos indefinidamente', 'success');
+                openCreatorMasterDossier();
+            } else if (verifyCreatorSealCode(val)) {
+                inp.value = '';
+                if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+                setCreatorInfiniteMode(false);
+                playSound('stamp');
+                vibrate([18, 35, 22]);
+                showToast('🔒 Huevos de pascua sellados nuevamente en modo normal (ciclo 13 de junio)', 'success');
+            } else {
+                playSound('error');
+                vibrate([35, 30, 35]);
+                inp.classList.remove('creator-shake');
+                void inp.offsetWidth;
+                inp.classList.add('creator-shake');
+                if (errEl) {
+                    errEl.textContent = 'Código incorrecto. Acceso reservado únicamente para el creador.';
+                    errEl.style.display = 'block';
+                }
+            }
+        }
+
+        btn.addEventListener('click', attemptUnlock);
+        inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); attemptUnlock(); }
+        });
+        inp.addEventListener('input', function () {
+            if (errEl) errEl.style.display = 'none';
+        });
+    }
+
+    function bindSixthEnigmaEasterEgg() {
+        var yearEl = document.querySelector('.credits-year');
+        if (!yearEl) return;
+        var taps = 0;
+        var lastTap = 0;
+        yearEl.style.cursor = 'pointer';
+        yearEl.addEventListener('click', function () {
+            if (!canTriggerEgg(6)) { taps = 0; return; }
+            var now = Date.now();
+            if (now - lastTap > 2400) taps = 0;
+            lastTap = now;
+            taps++;
+            if (taps === 4 || taps === 5) {
+                vibrate(12);
+                playSound('swatch');
+            } else if (taps >= 6) {
+                taps = 0;
+                openSixthEnigmaEasterEgg();
+            }
+        });
+    }
+
+    /* ── Huevo de Pascua #5 · El Despertar del Fénix (10 repeticiones + partículas + Aura Dorada) ── */
+    function isPhoenixAuraOn() {
+        return document.documentElement.classList.contains('phoenix-aura');
+    }
+
+    function setPhoenixAura(on) {
+        document.documentElement.classList.toggle('phoenix-aura', !!on);
+        try { localStorage.setItem('eenigmapdf-phoenix-aura', on ? '1' : '0'); } catch (e) {}
+    }
+
+    function launchPhoenixSparks() {
+        try {
+            var old = document.getElementById('phoenixSparksCanvas');
+            if (old && old.parentNode) old.parentNode.removeChild(old);
+            var c = document.createElement('canvas');
+            c.id = 'phoenixSparksCanvas';
+            c.className = 'phoenix-sparks-canvas';
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            var w = window.innerWidth, h = window.innerHeight;
+            c.width = Math.floor(w * dpr);
+            c.height = Math.floor(h * dpr);
+            document.body.appendChild(c);
+            var g = c.getContext('2d');
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            var palette = ['#FEF08A', '#FDE047', '#F59E0B', '#EA580C', '#EF4444', '#FFFFFF'];
+            var parts = [];
+            for (var i = 0; i < 95; i++) {
+                var ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.45;
+                var spd = 4.2 + Math.random() * 9.5;
+                parts.push({
+                    x: w * (0.2 + Math.random() * 0.6),
+                    y: h * (0.68 + Math.random() * 0.28),
+                    vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 2.4,
+                    vy: Math.sin(ang) * spd - Math.random() * 2.2,
+                    r: 2.2 + Math.random() * 4.2,
+                    col: palette[i % palette.length],
+                    life: 1,
+                    decay: 0.008 + Math.random() * 0.011,
+                    flicker: Math.random() * Math.PI * 2
+                });
+            }
+
+            var startTs = performance.now();
+            function frame(now) {
+                if (now - startTs > 3600) {
+                    if (c.parentNode) c.parentNode.removeChild(c);
+                    return;
+                }
+                g.clearRect(0, 0, w, h);
+                var alive = 0;
+                for (var k = 0; k < parts.length; k++) {
+                    var p = parts[k];
+                    if (p.life <= 0) continue;
+                    alive++;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.14; // gravedad suave
+                    p.vx *= 0.992;
+                    p.life -= p.decay;
+                    p.flicker += 0.25;
+                    var alpha = Math.max(0, p.life * (0.72 + 0.28 * Math.sin(p.flicker)));
+                    g.save();
+                    g.globalAlpha = alpha;
+                    g.fillStyle = p.col;
+                    g.shadowColor = p.col;
+                    g.shadowBlur = 10;
+                    g.beginPath();
+                    g.arc(p.x, p.y, p.r * (0.55 + 0.45 * p.life), 0, Math.PI * 2);
+                    g.fill();
+                    g.restore();
+                }
+                if (alive > 0) requestAnimationFrame(frame);
+                else if (c.parentNode) c.parentNode.removeChild(c);
+            }
+            requestAnimationFrame(frame);
+        } catch (e) {}
+    }
+
+    function openPhoenixAwakeningEasterEgg() {
+        if (!canTriggerEgg(5)) return;
+        markEggFound(5);
+        launchPhoenixSparks();
+        vibrate([22, 45, 22, 45, 30, 50, 45]);
+        playSound('phoenix-fanfare');
+
+        var auraOn = isPhoenixAuraOn();
+        var html =
+            '<div class="fegg-wrap fegg-legendary">' +
+                '<div class="fegg-pill legendary">👑 HUEVO DE PASCUA #5 · EL DESPERTAR DEL FÉNIX</div>' +
+                '<div class="phoenix-crest" aria-hidden="true">' +
+                    '<img src="./img/eenigmapdf-mark.png" alt="" draggable="false">' +
+                '</div>' +
+                '<p class="egg-msg">¡Despertaste al guardián oculto de EEnigmaPDF! Abrir y cerrar los consejos 10 veces seguidas demostró una curiosidad legendaria.</p>' +
+                '<div class="phoenix-reward-box">' +
+                    '<div class="phoenix-reward-lbl">✨ Recompensa secreta desbloqueada</div>' +
+                    '<p class="phoenix-reward-desc">Activa el <strong>Aura Dorada del Fénix</strong> para darle un brillo dorado exclusivo al encabezado de tu aplicación.</p>' +
+                    '<button type="button" class="phoenix-aura-btn ' + (auraOn ? 'active' : '') + '" id="phoenixAuraToggleBtn">' +
+                        (auraOn ? '✨ Aura Dorada activa · Tocar para desactivar' : '✨ Activar Aura Dorada del Fénix') +
+                    '</button>' +
+                '</div>' +
+                renderEggsProgressHtml() +
+            '</div>';
+
+        openToolModal('👑 ¡Huevo de Pascua! · El Despertar del Fénix', html, [
+            { label: '🔥 ¡Legendario!', class: 'btn-primary', action: 'ok', handler: closeToolModal }
+        ]);
+
+        var auraBtn = el('phoenixAuraToggleBtn');
+        if (auraBtn) {
+            auraBtn.addEventListener('click', function () {
+                var next = !isPhoenixAuraOn();
+                setPhoenixAura(next);
+                auraBtn.classList.toggle('active', next);
+                auraBtn.textContent = next
+                    ? '✨ Aura Dorada activa · Tocar para desactivar'
+                    : '✨ Activar Aura Dorada del Fénix';
+                vibrate(18);
+                playSound(next ? 'stamp' : 'close');
+                showToast(next ? 'Aura Dorada del Fénix activada' : 'Aura Dorada desactivada', 'success');
+            });
+        }
+    }
+
+    function triggerEclipseFlash() {
+        var old = document.getElementById('phoenixEclipseFlash');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var fl = document.createElement('div');
+        fl.id = 'phoenixEclipseFlash';
+        fl.className = 'phoenix-eclipse-flash';
+        document.body.appendChild(fl);
+        setTimeout(function () { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 750);
+    }
+
+    function openEclipseEasterEgg() {
+        if (!canTriggerEgg(3)) return;
+        markEggFound(3);
+        triggerEclipseFlash();
+        vibrate([18, 40, 22, 40, 28]);
+        playSound('xp-levelup');
+        openToolModal(
+            '🥚 ¡Huevo de Pascua! · El Eclipse del Fénix',
+            '<div class="egg-card">' +
+                '<div class="fegg-pill">🥚 HUEVO DE PASCUA #3 · EL ECLIPSE DEL FÉNIX</div>' +
+                '<div class="egg-icon egg-eclipse-orb" aria-hidden="true">🌒</div>' +
+                '<p class="egg-msg">¡Invocaste el Eclipse del Fénix! Alternar entre el día y la noche tantas veces revela a un verdadero explorador curioso. Gracias por probar cada rincón de EEnigmaPDF.</p>' +
+                renderEggsProgressHtml() +
+            '</div>',
+            [
+                { label: '✨ ¡Genial!', class: 'btn-primary', action: 'ok', handler: closeToolModal }
+            ]
+        );
+    }
+
+    function isCanonicalSeal(parsed) {
+        return !!(parsed &&
+            parsed.OWNER === 'EDWIN EDUARDO PLATAS GOMEZ' &&
+            parsed.DEV === 'EEnigma06' &&
+            parsed.SEAL === '105' &&
+            parsed.SHA === '356FC3429374C7DE');
+    }
+
+    function verifySvgSealAsync() {
+        return fetch('./img/eenigmapdf-wordmark.svg').then(function (r) {
+            if (!r.ok) return false;
+            return r.text();
+        }).then(function (txt) {
+            if (!txt) return false;
+            return txt.indexOf('356FC3429374C7DE') >= 0 &&
+                txt.indexOf('EDWIN EDUARDO PLATAS GOMEZ') >= 0 &&
+                txt.indexOf('EEnigma06') >= 0;
+        }).catch(function () { return false; });
+    }
+
+    function createForensicAuditContext(prefix) {
+        var hasRustEngine = !!(window.EEnigmaTurbo && window.EEnigmaTurbo.isReady && window.EEnigmaTurbo.isReady());
+        var rustRaw = (window.EEnigmaTurbo && typeof window.EEnigmaTurbo.readSeal === 'function')
+            ? window.EEnigmaTurbo.readSeal() : null;
+        var rustParsed = parseForensicSeal(rustRaw);
+        var rustOk = isCanonicalSeal(rustParsed);
+        var rustTampered = hasRustEngine && !rustOk;
+
+        var hasBridge = !!(window.EEnigmaBridge && typeof window.EEnigmaBridge.coreSeal === 'function');
+        var ktRaw = hasBridge ? window.EEnigmaBridge.coreSeal() : null;
+        var ktParsed = parseForensicSeal(ktRaw);
+        var ktOk = isCanonicalSeal(ktParsed);
+        var ktTampered = hasBridge && !ktOk;
+
+        var rustCls = rustOk ? 'ok' : (rustTampered ? 'danger' : 'warn');
+        var rustTxt = rustOk ? '✓ Original intacto' : (rustTampered ? '✕ Alterado' : 'No cargado');
+        var ktCls = ktOk ? 'ok' : (ktTampered ? 'danger' : 'warn');
+        var ktTxt = ktOk ? '✓ Original intacto' : (ktTampered ? '✕ Alterado' : 'Entorno Web');
+
+        var pngId = prefix + 'PngSt';
+        var svgId = prefix + 'SvgSt';
+        var verdictId = prefix + 'DnaVerdict';
+
+        var active = (rustOk ? rustParsed : null) || (ktOk ? ktParsed : null) || rustParsed || ktParsed || {
+            OWNER: 'EDWIN EDUARDO PLATAS GOMEZ',
+            DEV: 'EEnigma06',
+            ORIGIN: 'MX-OAX-2026',
+            SEAL: '105',
+            SHA: '356FC3429374C7DE'
+        };
+
+        var html =
+            '<div class="dna-audit-head">Revisión de integridad en vivo (4 componentes)</div>' +
+            '<div class="fegg-layers">' +
+                '<div class="fegg-layer-row">' +
+                    '<span>ADN Binario · Rust (.wasm)</span>' +
+                    '<strong class="fegg-st ' + rustCls + '">' + rustTxt + '</strong>' +
+                '</div>' +
+                '<div class="fegg-layer-row">' +
+                    '<span>Médula Nativa · Kotlin (.dex)</span>' +
+                    '<strong class="fegg-st ' + ktCls + '">' + ktTxt + '</strong>' +
+                '</div>' +
+                '<div class="fegg-layer-row">' +
+                    '<span>Luz Invisible · Marca PNG</span>' +
+                    '<strong class="fegg-st pending" id="' + pngId + '">Analizando...</strong>' +
+                '</div>' +
+                '<div class="fegg-layer-row">' +
+                    '<span>Inscripción Vectorial · Logo SVG</span>' +
+                    '<strong class="fegg-st pending" id="' + svgId + '">Analizando...</strong>' +
+                '</div>' +
+            '</div>' +
+            '<div class="dna-verdict pending" id="' + verdictId + '">Analizando integridad del código original...</div>';
+
+        return {
+            active: active,
+            html: html,
+            pngId: pngId,
+            svgId: svgId,
+            verdictId: verdictId,
+            rustTampered: rustTampered,
+            ktTampered: ktTampered
+        };
+    }
+
+    function runLiveForensicAudit(ctx) {
+        Promise.all([verifyPngSealAsync(), verifySvgSealAsync()]).then(function (res) {
+            var pngOk = !!res[0];
+            var svgOk = !!res[1];
+            var pngEl = el(ctx.pngId);
+            var svgEl = el(ctx.svgId);
+            var verdictEl = el(ctx.verdictId);
+
+            if (pngEl) {
+                pngEl.className = 'fegg-st ' + (pngOk ? 'ok' : 'danger');
+                pngEl.textContent = pngOk ? '✓ Original intacto' : '✕ Modificado';
+            }
+            if (svgEl) {
+                svgEl.className = 'fegg-st ' + (svgOk ? 'ok' : 'danger');
+                svgEl.textContent = svgOk ? '✓ Original intacto' : '✕ Modificado';
+            }
+            if (verdictEl) {
+                var anyTampered = ctx.rustTampered || ctx.ktTampered || !pngOk || !svgOk;
+                if (anyTampered) {
+                    verdictEl.className = 'dna-verdict tampered';
+                    verdictEl.textContent = '⚠️ Alerta genética: uno o más componentes ocultos fueron modificados respecto al código original.';
+                } else {
+                    verdictEl.className = 'dna-verdict ok';
+                    verdictEl.textContent = '🧬 ADN íntegro: los 4 componentes ocultos conservan el código genético original (SHA 356FC3429374C7DE).';
+                }
+            }
+        });
+    }
+
+    function openCreatorVaultEasterEgg() {
+        if (!canTriggerEgg(4)) return;
+        markEggFound(4);
+        vibrate([20, 45, 25, 45, 32]);
+        playSound('xp-levelup');
+
+        var audit = createForensicAuditContext('vault');
+        var html =
+            '<div class="fegg-wrap">' +
+                '<div class="fegg-pill">🥚 HUEVO DE PASCUA #4 · GÉNESIS DEL CREADOR</div>' +
+                '<div class="vault-quote-card vault-genesis">' +
+                    '<div class="vault-quote-icon" aria-hidden="true">🧬</div>' +
+                    '<div class="vault-genesis-title">Crónica del Origen</div>' +
+                    '<p class="vault-quote-text">En el principio todo era un lienzo vacío, sin forma y en silencio. Antes de que existiera una sola línea de código, un ser superior conocido como <strong>EL ALTÍSIMO</strong> miró hacia Salina Cruz, Oaxaca, y derramó sobre <strong>EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)</strong> el poder, la sabiduría, la inteligencia, todo el conocimiento necesario y las herramientas precisas, otorgándole todas las facultades para convertirlo en un creador.</p>' +
+                    '<p class="vault-quote-text">Investido con ese don, el creador tomó el polvo digital y moldeó con paciencia cada estructura hasta dar forma a <strong>EEnigmaPDF</strong> y soplar sobre ella la chispa viva del Fénix.</p>' +
+                    '<p class="vault-quote-text">Mas antes de entregar su obra al mundo, comprendió que las letras en la superficie pueden ser borradas por manos ajenas. Por eso, así como el alfarero graba su sello en la arcilla viva y el linaje queda escrito en la sangre, escondió su <strong>código genético irremovible</strong> dentro del ADN mismo de su creación: en el hierro compilado de <strong>Rust</strong>, en la médula nativa de <strong>Kotlin</strong> y en la luz invisible de sus <strong>imágenes</strong>.</p>' +
+                    '<p class="vault-quote-text">Otros podrán cambiarle el rostro o el vestido a esta obra, pero jamás podrán arrancar la semilla de su origen sin fracturar su esencia; porque el ADN siempre reconoce a quien le dio vida.</p>' +
+                    '<div class="vault-quote-sign">— EDWIN EDUARDO PLATAS GOMEZ · « EEnigma06 »</div>' +
+                '</div>' +
+                audit.html +
+                renderEggsProgressHtml() +
+            '</div>';
+
+        openToolModal('🥚 ¡Huevo de Pascua! · Génesis del Creador', html, [
+            { label: '🧬 ¡Asombroso!', class: 'btn-primary', action: 'ok', handler: closeToolModal }
+        ]);
+        runLiveForensicAudit(audit);
+    }
+
+    function bindCreatorVaultEasterEgg() {
+        var aliasEl = document.querySelector('.credits-alias');
+        if (!aliasEl) return;
+        aliasEl.classList.add('vault-hold-target');
+        var holdTimer = null;
+        var chargeTimer = null;
+        var startX = 0, startY = 0;
+
+        function cancelHold() {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+            if (chargeTimer) { clearTimeout(chargeTimer); chargeTimer = null; }
+            aliasEl.classList.remove('vault-charging');
+        }
+
+        function startHold(e) {
+            cancelHold();
+            if (!canTriggerEgg(4)) return;
+            var pt = (e.touches && e.touches[0]) || e;
+            startX = pt.clientX || 0;
+            startY = pt.clientY || 0;
+            chargeTimer = setTimeout(function () {
+                aliasEl.classList.add('vault-charging');
+                vibrate(10);
+            }, 320);
+            holdTimer = setTimeout(function () {
+                cancelHold();
+                openCreatorVaultEasterEgg();
+            }, 2800);
+        }
+
+        function moveHold(e) {
+            if (!holdTimer) return;
+            var pt = (e.touches && e.touches[0]) || e;
+            if (Math.hypot((pt.clientX || 0) - startX, (pt.clientY || 0) - startY) > 18) {
+                cancelHold();
+            }
+        }
+
+        aliasEl.addEventListener('touchstart', startHold, { passive: true });
+        aliasEl.addEventListener('touchmove', moveHold, { passive: true });
+        aliasEl.addEventListener('touchend', cancelHold);
+        aliasEl.addEventListener('touchcancel', cancelHold);
+        aliasEl.addEventListener('mousedown', startHold);
+        aliasEl.addEventListener('mousemove', moveHold);
+        aliasEl.addEventListener('mouseup', cancelHold);
+        aliasEl.addEventListener('mouseleave', cancelHold);
+        aliasEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+
+    function openForensicEasterEgg() {
+        if (!canTriggerEgg(2)) return;
+        markEggFound(2);
+        vibrate([16, 40, 20, 40, 28]);
+        playSound('xp-levelup');
+
+        var audit = createForensicAuditContext('fegg');
+        var active = audit.active;
+        var sealSummary = 'EEnigmaPDF · Propietario: ' + active.OWNER + ' (' + active.DEV + ') · Sello ' + (active.SEAL || '105') + ' · SHA-256: ' + (active.SHA || '356FC3429374C7DE');
+
+        var html =
+            '<div class="fegg-wrap">' +
+                '<div class="fegg-pill">🥚 HUEVO DE PASCUA #2 · FIRMA FORENSE</div>' +
+                '<p class="fegg-intro">¡Felicidades! Descubriste otro huevo de pascua oculto con 6 toques. Esta es la firma criptográfica de autoría incrustada en el código original:</p>' +
+                '<div class="fegg-owner-card">' +
+                    '<div class="fegg-owner-lbl">Propietario y autor original</div>' +
+                    '<div class="fegg-owner-name">' + escapeHtml(active.OWNER) + '</div>' +
+                    '<div class="fegg-owner-dev">Programador: « ' + escapeHtml(active.DEV) + ' »</div>' +
+                '</div>' +
+                audit.html +
+                '<div class="fegg-hash">Sello ' + escapeHtml(active.SEAL || '105') + ' · SHA-256: ' + escapeHtml(active.SHA || '356FC3429374C7DE') + '</div>' +
+                renderEggsProgressHtml() +
+            '</div>';
+
+        openToolModal('🥚 ¡Huevo de Pascua! · Autoría', html, [
+            {
+                label: 'Copiar huella',
+                class: 'btn-info',
+                action: 'copy_seal',
+                handler: function () {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(sealSummary).then(function () {
+                            showToast('Huella de autoría copiada', 'success');
+                        }).catch(function () { showToast('No se pudo copiar', 'error'); });
+                    } else {
+                        var ta = document.createElement('textarea');
+                        ta.value = sealSummary; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                        document.body.appendChild(ta); ta.select();
+                        try { document.execCommand('copy'); showToast('Huella de autoría copiada', 'success'); }
+                        catch (e) { showToast('No se pudo copiar', 'error'); }
+                        document.body.removeChild(ta);
+                    }
+                }
+            },
+            { label: '✓ Cerrar', class: 'btn-primary', action: 'ok', handler: closeToolModal }
+        ]);
+
+        runLiveForensicAudit(audit);
+    }
+
+    function bindForensicEasterEgg() {
+        var brand = document.querySelector('.header-info');
+        if (!brand) return;
+        var taps = 0;
+        var lastTap = 0;
+        brand.style.cursor = 'pointer';
+        brand.addEventListener('click', function () {
+            if (!canTriggerEgg(2)) { taps = 0; return; }
+            var now = Date.now();
+            if (now - lastTap > 2200) taps = 0;
+            lastTap = now;
+            taps++;
+            if (taps === 4 || taps === 5) {
+                vibrate(10);
+                playSound('swatch');
+            } else if (taps >= 6) {
+                taps = 0;
+                openForensicEasterEgg();
+            }
+        });
+    }
+
+    var lastDonationEggAt = 0;
+    function triggerDonationEasterEgg(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        var now = Date.now();
+        if (now - lastDonationEggAt < 250) return;
+        lastDonationEggAt = now;
+        markEggFound(1);
+        if (donationPanel && !donationPanel.classList.contains('active')) {
+            donationPanel.classList.add('active');
+        }
+        if (donationClose) {
+            donationClose.classList.remove('egg-wiggle');
+            void donationClose.offsetWidth;
+            donationClose.classList.add('egg-wiggle');
+        }
+        vibrate([18, 45, 22]);
+        playSound('xp-levelup');
+        openToolModal(
+            '🥚 ¡Huevo de Pascua! · El Botón Falso',
+            '<div class="egg-card">' +
+                '<div class="fegg-pill">🥚 HUEVO DE PASCUA #1 · EL BOTÓN FALSO</div>' +
+                '<div class="egg-icon" aria-hidden="true">☕</div>' +
+                '<p class="egg-msg">No te olvides de ser generoso. El verdadero botón para cerrar este apartado es la misma tacita de café con la que lo abriste.</p>' +
+                '<p class="egg-infinite-note">♾ <strong>Nota secreta:</strong> este es el único huevo de pascua que puedes ver y repetir infinitamente. Los demás secretos se desbloquean en orden secuencial, solo se muestran una vez por ciclo y únicamente se reactivan cada <strong>13 de junio</strong>, fecha en que nació el creador.</p>' +
+                renderEggsProgressHtml() +
+            '</div>',
+            [
+                {
+                    label: '☕ ¡Entendido!',
+                    class: 'btn-primary',
+                    action: 'ok',
+                    handler: function () {
+                        closeToolModal();
+                        if (sideBtnCoffee) {
+                            sideBtnCoffee.classList.remove('coffee-beacon');
+                            void sideBtnCoffee.offsetWidth;
+                            sideBtnCoffee.classList.add('coffee-beacon');
+                            setTimeout(function () { sideBtnCoffee.classList.remove('coffee-beacon'); }, 2200);
+                        }
+                    }
+                }
+            ]
+        );
+    }
 
     /* ── Selección Múltiple ── */
     function togglePageSelection(index) {
@@ -701,7 +2146,95 @@
         }).catch(function () { return []; });
     }
 
-    function renderPdfPage(pdf, num) {
+    /* ── Extraer comentarios/anotaciones nativas de un PDF (/Annots) ── */
+    function extractPdfAnnotations(page, vp) {
+        if (typeof page.getAnnotations !== 'function') return Promise.resolve([]);
+        return page.getAnnotations().then(function (annots) {
+            var out = [];
+            var vw = vp.width || 1, vh = vp.height || 1;
+            (annots || []).forEach(function (a) {
+                if (!a) return;
+                var sub = a.subtype || '';
+                var txt = (a.contentsObj && a.contentsObj.str) || a.contents || '';
+                if (!txt && sub !== 'Text' && sub !== 'FreeText') return;
+                var rect = a.rect && a.rect.length === 4 ? vp.convertToViewportRectangle(a.rect) : null;
+                var nx = 0.85, ny = 0.1;
+                if (rect) {
+                    var rx = Math.min(rect[0], rect[2]);
+                    var ry = Math.min(rect[1], rect[3]);
+                    nx = Math.max(0.02, Math.min(0.95, rx / vw));
+                    ny = Math.max(0.02, Math.min(0.95, ry / vh));
+                }
+                var colHex = '#F59E0B';
+                if (a.color && a.color.length >= 3) {
+                    colHex = '#' + [a.color[0], a.color[1], a.color[2]].map(function (v) {
+                        var n = v <= 1 ? Math.round(v * 255) : Math.round(v);
+                        return Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+                    }).join('');
+                }
+                var author = (a.titleObj && a.titleObj.str) || a.title || 'Autor PDF';
+                out.push({
+                    x: nx,
+                    y: ny,
+                    author: author,
+                    date: a.modificationDate ? String(a.modificationDate).slice(2, 10) : '',
+                    contents: txt,
+                    subtype: sub || 'Text',
+                    color: colHex,
+                    replies: []
+                });
+            });
+            return out;
+        }).catch(function () { return []; });
+    }
+
+    /* ── Extraer bounding boxes de imágenes incrustadas en la página PDF ── */
+    function extractPdfImages(page, vp) {
+        if (typeof page.getOperatorList !== 'function' || !pdfjsLib.OPS || !pdfjsLib.Util) return Promise.resolve([]);
+        return page.getOperatorList().then(function (opList) {
+            var imgs = [];
+            var vw = vp.width || 1, vh = vp.height || 1;
+            var stack = [];
+            var ctm = [1, 0, 0, 1, 0, 0];
+            var OPS = pdfjsLib.OPS;
+            var fnArr = opList.fnArray || [];
+            var argsArr = opList.argsArray || [];
+            for (var i = 0; i < fnArr.length; i++) {
+                var fn = fnArr[i];
+                if (fn === OPS.save) {
+                    stack.push(ctm.slice());
+                } else if (fn === OPS.restore) {
+                    if (stack.length) ctm = stack.pop();
+                } else if (fn === OPS.transform) {
+                    ctm = pdfjsLib.Util.transform(ctm, argsArr[i]);
+                } else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintJpegXObject) {
+                    var m = pdfjsLib.Util.transform(vp.transform, ctm);
+                    var p0 = [m[4], m[5]];
+                    var p1 = [m[0] + m[4], m[1] + m[5]];
+                    var p2 = [m[2] + m[4], m[3] + m[5]];
+                    var p3 = [m[0] + m[2] + m[4], m[1] + m[3] + m[5]];
+                    var xs = [p0[0], p1[0], p2[0], p3[0]];
+                    var ys = [p0[1], p1[1], p2[1], p3[1]];
+                    var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+                    var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+                    var nw = (maxX - minX) / vw;
+                    var nh = (maxY - minY) / vh;
+                    if (nw >= 0.04 && nh >= 0.03 && nw <= 1.02 && nh <= 1.02) {
+                        imgs.push({
+                            x: Math.max(0, Math.min(1, minX / vw)),
+                            y: Math.max(0, Math.min(1, minY / vh)),
+                            w: Math.min(1, nw),
+                            h: Math.min(1, nh),
+                            name: (argsArr[i] && typeof argsArr[i][0] === 'string') ? argsArr[i][0] : ('Imagen #' + (imgs.length + 1))
+                        });
+                    }
+                }
+            }
+            return imgs;
+        }).catch(function () { return []; });
+    }
+
+    function renderPdfPage(pdf, num, docId) {
         return pdf.getPage(num).then(function (page) {
             var vp = page.getViewport({ scale: RENDER_SCALE });
             var c = document.createElement('canvas');
@@ -715,11 +2248,208 @@
                 var url = c.toDataURL('image/jpeg', DEFAULT_JPEG_QUALITY);
                 var w = c.width, h = c.height;
                 releaseCanvas(c);
-                return extractTextBlocks(page, vp).then(function (blocks) {
+                return Promise.all([
+                    extractTextBlocks(page, vp),
+                    extractPdfAnnotations(page, vp),
+                    extractPdfImages(page, vp)
+                ]).then(function (extra) {
                     if (typeof page.cleanup === 'function') page.cleanup();
-                    return { dataUrl: url, baseDataUrl: url, width: w, height: h, rotation: 0, layers: [], textBlocks: blocks };
+                    return {
+                        dataUrl: url,
+                        baseDataUrl: url,
+                        width: w,
+                        height: h,
+                        rotation: 0,
+                        layers: [],
+                        textBlocks: extra[0],
+                        annotations: extra[1],
+                        pdfImages: extra[2],
+                        sourceDocId: docId || null,
+                        sourcePageIndex: num - 1,
+                        architectItems: null,
+                        architectModified: false,
+                        rasterDirty: false
+                    };
                 });
             });
+        });
+    }
+
+    /* ── Turbo Híbrido: Motor Nativo Android PdfRenderer (C++ PDFium) + Metadatos ligeros ── */
+    function canUseNativePdfRenderer() {
+        return !!(window.EEnigmaBridge &&
+            typeof window.EEnigmaBridge.nativePdfBeginUpload === 'function' &&
+            typeof window.EEnigmaBridge.nativePdfFinishUpload === 'function');
+    }
+
+    function openNativePdfSession(bytesCopy, incomingId) {
+        if (!canUseNativePdfRenderer()) return null;
+        try {
+            if (incomingId && typeof window.EEnigmaBridge.nativePdfOpenIncoming === 'function') {
+                var rInc = JSON.parse(window.EEnigmaBridge.nativePdfOpenIncoming(String(incomingId)));
+                if (rInc && rInc.ok && rInc.sessionId && rInc.numPages > 0) {
+                    return { sessionId: rInc.sessionId, numPages: rInc.numPages };
+                }
+            }
+            var sid = 'np_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+            if (!window.EEnigmaBridge.nativePdfBeginUpload(sid)) return null;
+            // Subida en bloques de 384 KB para mantener bajo consumo de RAM
+            var CHUNK = 393216;
+            for (var off = 0; off < bytesCopy.length; off += CHUNK) {
+                var slice = bytesCopy.subarray(off, Math.min(bytesCopy.length, off + CHUNK));
+                if (!window.EEnigmaBridge.nativePdfAppendChunk(sid, bytesToBase64(slice))) {
+                    window.EEnigmaBridge.nativePdfClose(sid);
+                    return null;
+                }
+            }
+            var rFin = JSON.parse(window.EEnigmaBridge.nativePdfFinishUpload(sid));
+            if (rFin && rFin.ok && rFin.sessionId && rFin.numPages > 0) {
+                return { sessionId: rFin.sessionId, numPages: rFin.numPages };
+            }
+        } catch (e) {
+            console.warn('[NativePDF] Fallback a pdf.js:', e && e.message ? e.message : e);
+        }
+        return null;
+    }
+
+    function fetchNativePdfPage(sessionId, pageIdx) {
+        var q = Math.round(DEFAULT_JPEG_QUALITY * 100);
+        var url = '/native-pdf/' + encodeURIComponent(sessionId) + '/' + pageIdx + '?scale=' + RENDER_SCALE + '&q=' + q;
+        return fetch(url).then(function (resp) {
+            if (!resp.ok) throw new Error('NativePDF HTTP ' + resp.status);
+            var w = parseInt(resp.headers.get('X-Page-Width'), 10) || 0;
+            var h = parseInt(resp.headers.get('X-Page-Height'), 10) || 0;
+            return resp.blob().then(function (blob) {
+                return new Promise(function (resolve, reject) {
+                    var fr = new FileReader();
+                    fr.onload = function () {
+                        var dataUrl = String(fr.result || '');
+                        if (w > 0 && h > 0) {
+                            resolve({ dataUrl: dataUrl, width: w, height: h });
+                        } else {
+                            loadImage(dataUrl).then(function (im) {
+                                resolve({ dataUrl: dataUrl, width: im.naturalWidth || 1200, height: im.naturalHeight || 1600 });
+                            }).catch(function () {
+                                resolve({ dataUrl: dataUrl, width: 1200, height: 1600 });
+                            });
+                        }
+                    };
+                    fr.onerror = reject;
+                    fr.readAsDataURL(blob);
+                });
+            });
+        });
+    }
+
+    function extractLightPageMeta(pdf, num) {
+        if (!pdf) return Promise.resolve([[], [], []]);
+        return pdf.getPage(num).then(function (page) {
+            var vp = page.getViewport({ scale: RENDER_SCALE });
+            return Promise.all([
+                extractTextBlocks(page, vp),
+                extractPdfAnnotations(page, vp),
+                extractPdfImages(page, vp)
+            ]).then(function (extra) {
+                if (typeof page.cleanup === 'function') page.cleanup();
+                return extra;
+            });
+        }).catch(function () { return [[], [], []]; });
+    }
+
+    function readPdfBufferNative(bytesCopy, docId, label, onProg, nativeSess) {
+        var total = nativeSess.numPages;
+        var sid = nativeSess.sessionId;
+        var results = new Array(total);
+        var doneCount = 0;
+
+        // Abrimos pdf.js en paralelo SOLO para extraer texto/anotaciones/imágenes sin dibujar canvas
+        var metaPdfPromise = pdfjsLib.getDocument({ data: bytesCopy.slice(0) }).promise.catch(function () { return null; });
+
+        return metaPdfPromise.then(function (metaPdf) {
+            var nextIndex = 0;
+            var concurrency = Math.min(3, total);
+
+            function worker() {
+                if (nextIndex >= total) return Promise.resolve();
+                var idx = nextIndex++;
+                return Promise.all([
+                    fetchNativePdfPage(sid, idx),
+                    extractLightPageMeta(metaPdf, idx + 1)
+                ]).then(function (pair) {
+                    var imgRes = pair[0];
+                    var extra = pair[1];
+                    results[idx] = {
+                        dataUrl: imgRes.dataUrl,
+                        baseDataUrl: imgRes.dataUrl,
+                        width: imgRes.width,
+                        height: imgRes.height,
+                        rotation: 0,
+                        layers: [],
+                        textBlocks: extra[0],
+                        annotations: extra[1],
+                        pdfImages: extra[2],
+                        sourceDocId: docId || null,
+                        sourcePageIndex: idx,
+                        architectItems: null,
+                        architectModified: false,
+                        rasterDirty: false
+                    };
+                    doneCount++;
+                    if (onProg) onProg(doneCount, total, label);
+                    return yieldFrame();
+                }).then(worker);
+            }
+
+            var workers = [];
+            for (var w = 0; w < concurrency; w++) workers.push(worker());
+
+            return Promise.all(workers).then(function () {
+                if (metaPdf) metaPdf.destroy().catch(function () {});
+                try { window.EEnigmaBridge.nativePdfClose(sid); } catch (e) {}
+                return results.filter(Boolean);
+            }, function (err) {
+                if (metaPdf) metaPdf.destroy().catch(function () {});
+                try { window.EEnigmaBridge.nativePdfClose(sid); } catch (e) {}
+                throw err;
+            });
+        });
+    }
+
+    function readPdfBuffer(buf, name, label, onProg, incomingId) {
+        if (!buf || buf.byteLength === 0) return Promise.reject(new Error('Archivo vacío.'));
+        var bytesCopy = new Uint8Array(buf.slice ? buf.slice(0) : buf);
+        var docId = 'doc_' + (sourceDocSeq++);
+        sourceDocs[docId] = bytesCopy;
+
+        // Intentar ruta ultra-rápida con motor nativo Android PdfRenderer (C++ PDFium)
+        var nativeSess = openNativePdfSession(bytesCopy, incomingId);
+        if (nativeSess) {
+            return readPdfBufferNative(bytesCopy, docId, label, onProg, nativeSess).catch(function (nativeErr) {
+                console.warn('[NativePDF] Error en render nativo, usando pdf.js:', nativeErr);
+                return readPdfBufferFallback(bytesCopy, docId, label, onProg);
+            });
+        }
+        return readPdfBufferFallback(bytesCopy, docId, label, onProg);
+    }
+
+    function readPdfBufferFallback(bytesCopy, docId, label, onProg) {
+        return pdfjsLib.getDocument({ data: bytesCopy.slice(0) }).promise.then(function (pdf) {
+            var total = pdf.numPages;
+            if (total === 0) { pdf.destroy().catch(function () {}); delete sourceDocs[docId]; throw new Error('PDF sin páginas.'); }
+            var loaded = [], idx = 0;
+            function step() {
+                if (idx >= total) { pdf.destroy().catch(function () {}); return loaded; }
+                idx++;
+                return renderPdfPage(pdf, idx, docId).then(function (d) {
+                    loaded.push(d);
+                    if (onProg) onProg(idx, total, label);
+                    return yieldFrame();
+                }).then(step).catch(function () { return step(); });
+            }
+            return step();
+        }).catch(function (err) {
+            delete sourceDocs[docId];
+            throw new Error('PDF inválido o protegido: ' + err.message);
         });
     }
 
@@ -728,23 +2458,7 @@
             var reader = new FileReader();
             reader.onerror = function () { reject(new Error('Error al leer "' + file.name + '".')); };
             reader.onload = function (evt) {
-                var buf = evt.target.result;
-                if (!buf || buf.byteLength === 0) { reject(new Error('Archivo vacío.')); return; }
-                pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (pdf) {
-                    var total = pdf.numPages;
-                    if (total === 0) { pdf.destroy().catch(function () {}); reject(new Error('PDF sin páginas.')); return; }
-                    var loaded = [], idx = 0;
-                    function step() {
-                        if (idx >= total) { pdf.destroy().catch(function () {}); resolve(loaded); return; }
-                        idx++;
-                        renderPdfPage(pdf, idx).then(function (d) {
-                            loaded.push(d);
-                            if (onProg) onProg(idx, total, label);
-                            return yieldFrame();
-                        }).then(step).catch(function () { step(); });
-                    }
-                    step();
-                }).catch(function (err) { reject(new Error('PDF inválido o protegido: ' + err.message)); });
+                readPdfBuffer(evt.target.result, file.name, label, onProg).then(resolve).catch(reject);
             };
             reader.readAsArrayBuffer(file);
         });
@@ -1040,10 +2754,11 @@
                 '</svg>' +
                 '<h3>No hay PDF cargado</h3>' +
                 '<p>Todo se procesa en tu dispositivo, sin subir archivos a la nube.</p>' +
-                '<div class="empty-actions">' +
-                '<button type="button" class="btn btn-primary" id="emptyLoadPdfBtn">📂 Cargar PDF</button>' +
-                '<button type="button" class="btn btn-teal" id="emptyImagesBtn">🖼️ Imágenes a PDF</button>' +
-                '<button type="button" class="btn btn-secondary" id="emptyBlankBtn">➕ Página en Blanco</button>' +
+                '<div class="empty-actions empty-grid-pro">' +
+                '<button type="button" class="empty-pro-card primary" id="emptyLoadPdfBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><strong>Cargar PDF</strong><small>Abrir documento local</small></button>' +
+                '<button type="button" class="empty-pro-card accent" id="emptyScanDocBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span><strong>Escanear Hoja</strong><small>Cámara · 4 esquinas · OCR</small></button>' +
+                '<button type="button" class="empty-pro-card" id="emptyImagesBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span><strong>Imágenes a PDF</strong><small>Convertir fotos a hojas</small></button>' +
+                '<button type="button" class="empty-pro-card" id="emptyBlankBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span><strong>Página en Blanco</strong><small>Lisa, rayada o cuadrícula</small></button>' +
                 '</div></div>';
             bindEmptyButtons();
             return;
@@ -1083,6 +2798,12 @@
 
             imgWrapper.appendChild(checkbox);
             imgWrapper.appendChild(orientBadge);
+            if (page.annotations && page.annotations.length > 0) {
+                var cBadge = document.createElement('span');
+                cBadge.className = 'page-comment-badge';
+                cBadge.textContent = '💬 ' + page.annotations.length;
+                imgWrapper.appendChild(cBadge);
+            }
             imgWrapper.appendChild(img);
             imgWrapper.addEventListener('click', function () {
                 if (!isDragging) openViewer(index);
@@ -1098,6 +2819,12 @@
             var actions = document.createElement('div');
             actions.className = 'page-actions';
             actions.appendChild(makeIconBtn('view', SVG_ICONS.view, 'Ver página ' + (index + 1), function () { openViewer(index); }));
+            actions.appendChild(makeIconBtn('view', SVG_ICONS.studio, 'Modo Studio pág. ' + (index + 1), function () {
+                if (window.EEnigmaStudio) window.EEnigmaStudio.open(index, { mode: 'select' });
+            }));
+            actions.appendChild(makeIconBtn('view', SVG_ICONS.arch, 'Modo Arquitecto pág. ' + (index + 1), function () {
+                if (window.EEnigmaArchitect) window.EEnigmaArchitect.open(index);
+            }));
             actions.appendChild(makeIconBtn('rotate', SVG_ICONS.rotate, 'Rotar página ' + (index + 1), function () { rotatePage(index, 90); }));
             actions.appendChild(makeIconBtn('insert', SVG_ICONS.insert, 'Insertar PDF después de página ' + (index + 1), function () {
                 insertTargetIndex = index; insertInput.click();
@@ -1119,10 +2846,14 @@
     }
 
     function bindEmptyButtons() {
-        var b1 = el('emptyLoadPdfBtn'), b2 = el('emptyImagesBtn'), b3 = el('emptyBlankBtn');
+        var b1 = el('emptyLoadPdfBtn'), b2 = el('emptyImagesBtn'), b3 = el('emptyBlankBtn'), b4 = el('emptyScanDocBtn');
         if (b1) b1.addEventListener('click', function () { pdfInput.click(); vibrate(16); });
         if (b2) b2.addEventListener('click', function () { imagesInput.click(); vibrate(16); });
         if (b3) b3.addEventListener('click', function () { openBlankPageTool(); vibrate(16); });
+        if (b4) b4.addEventListener('click', function () {
+            if (window.EEnigmaScanner) window.EEnigmaScanner.open();
+            vibrate(16);
+        });
     }
 
     /* ── Drag & Drop ── */
@@ -1272,20 +3003,47 @@
             showToast(idxs.length + ' páginas eliminadas', 'success');
         });
     }
-    function clearAll() {
-        showModal('¿Cerrar el documento y limpiar todas las páginas?', function () {
-            pages = []; selectedPages = {}; history = []; historyIndex = -1; currentPageVisible = 0; sourceFilename = 'EEnigmaPDF_Documento';
-            refreshAllViews();
-            updateStatus('✅ Todo limpio');
-            showToast('Documento limpiado', 'info');
-        });
+    function performClearAll() {
+        pages = [];
+        sourceDocs = {};
+        selectedPages = {};
+        history = [];
+        historyIndex = -1;
+        currentPageVisible = 0;
+        sourceFilename = 'EEnigmaPDF_Documento';
+        clearSessionDb();
+        refreshAllViews();
+        updateStatus('✅ Espacio de trabajo limpio');
+        showToast('Espacio de trabajo limpiado', 'info');
     }
 
-    /* ── Motor de Exportación PDF & Imágenes ── */
+    function clearAll() {
+        if (pages.length === 0) return;
+        var docName = (sourceFilename || 'EEnigmaPDF_Documento') + '.pdf';
+        var pageLbl = pages.length + (pages.length === 1 ? ' página' : ' páginas');
+        var icoDoc = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+        var icoSave = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+        var icoTrash = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+        openToolModal(
+            'Limpiar todo',
+            '<div class="tm-file-pill">' +
+                '<span class="tm-file-pill-ico" aria-hidden="true">' + icoDoc + '</span>' +
+                '<span class="tm-file-pill-name">' + escapeHtml(docName) + ' · ' + escapeHtml(pageLbl) + '</span>' +
+            '</div>' +
+            '<p class="tm-file-desc">¿Deseas guardar todos tus cambios en el PDF antes de limpiar el espacio de trabajo?</p>',
+            [
+                { label: 'Cancelar', class: 'btn-secondary', action: 'cancel', handler: closeToolModal },
+                { label: 'Limpiar sin guardar', icon: icoTrash, class: 'btn-danger', action: 'clear', handler: function () { closeToolModal(); performClearAll(); } },
+                { label: 'Guardar PDF primero', icon: icoSave, class: 'btn-primary', action: 'save_first', handler: function () { closeToolModal(); openSaveOptions(); } }
+            ]
+        );
+    }
+
+    /* ── Motor de Exportación Híbrido (Vectorial + Comentarios /Annots + Imágenes) ── */
     function buildPdfBytes(pageList, meta, pageSizeMode, onStep) {
         return PDFLib.PDFDocument.create().then(function (pdfDoc) {
             pdfDoc.setCreator((meta && meta.creator) || 'EEnigmaPDF');
-            pdfDoc.setProducer('EEnigmaPDF');
+            pdfDoc.setProducer('EEnigmaPDF · Modo Arquitecto');
             if (meta) {
                 if (meta.title) pdfDoc.setTitle(meta.title);
                 if (meta.author) pdfDoc.setAuthor(meta.author);
@@ -1295,35 +3053,91 @@
                 pdfDoc.setModificationDate(new Date());
             }
 
+            var loadedSrcCache = {};
+            function getSourcePdfDoc(docId) {
+                if (!docId || !sourceDocs[docId]) return Promise.resolve(null);
+                if (loadedSrcCache[docId]) return Promise.resolve(loadedSrcCache[docId]);
+                return PDFLib.PDFDocument.load(sourceDocs[docId], { ignoreEncryption: true }).then(function (doc) {
+                    loadedSrcCache[docId] = doc;
+                    return doc;
+                }).catch(function () { return null; });
+            }
+
             var i = 0;
             function next() {
                 if (i >= pageList.length) return pdfDoc.save({ useObjectStreams: true });
                 var page = pageList[i];
-                return pdfDoc.embedJpg(dataUrlToBytes(page.dataUrl)).then(function (image) {
-                    var rot = page.rotation || 0;
-                    var isRot = rot === 90 || rot === 270;
-                    var iw = isRot ? image.height : image.width;
-                    var ih = isRot ? image.width : image.height;
-                    if (pageSizeMode && PAGE_SIZES[pageSizeMode]) {
-                        var ps = PAGE_SIZES[pageSizeMode];
-                        var land = iw > ih;
-                        var pw = land ? ps.h : ps.w;
-                        var ph = land ? ps.w : ps.h;
-                        var pdfPage = pdfDoc.addPage([pw, ph]);
-                        var s = Math.min((pw - 24) / iw, (ph - 24) / ih);
-                        var dw = image.width * s, dh = image.height * s;
-                        pdfPage.drawImage(image, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
-                    } else {
-                        var pdfPage2 = pdfDoc.addPage([iw, ih]);
-                        pdfPage2.drawImage(image, rot !== 0
-                            ? { x: iw / 2, y: ih / 2, width: image.width, height: image.height, rotate: PDFLib.degrees(rot) }
-                            : { x: 0, y: 0, width: image.width, height: image.height });
-                    }
+                var onlyOriginalOrArchitect = (page.dataUrl === page.baseDataUrl) || (page.architectPreviewUrl && page.dataUrl === page.architectPreviewUrl);
+                var canKeepVector = !!(
+                    page.sourceDocId &&
+                    sourceDocs[page.sourceDocId] &&
+                    typeof page.sourcePageIndex === 'number' &&
+                    page.sourcePageIndex >= 0 &&
+                    onlyOriginalOrArchitect &&
+                    !page.rasterDirty &&
+                    !(page.layers && page.layers.length > 0) &&
+                    !page._forceRaster &&
+                    !pageSizeMode &&
+                    (!page.rotation || page.rotation === 0)
+                );
+
+                var stepPromise;
+                if (canKeepVector) {
+                    stepPromise = getSourcePdfDoc(page.sourceDocId).then(function (srcDoc) {
+                        if (!srcDoc || page.sourcePageIndex >= srcDoc.getPageCount()) {
+                            return exportAsRasterPage(pdfDoc, page, pageSizeMode);
+                        }
+                        return pdfDoc.copyPages(srcDoc, [page.sourcePageIndex]).then(function (copied) {
+                            var pdfPage = pdfDoc.addPage(copied[0]);
+                            var vecP = (window.EEnigmaArchitect && page.architectItems && page.architectModified)
+                                ? window.EEnigmaArchitect.applyVectorEditsToPdfPage(pdfDoc, pdfPage, page)
+                                : Promise.resolve();
+                            return vecP.then(function () {
+                                if (window.EEnigmaArchitect && page.annotations && page.annotations.length) {
+                                    window.EEnigmaArchitect.attachNativeCommentsToPdfPage(pdfDoc, pdfPage, page.annotations);
+                                }
+                            });
+                        });
+                    });
+                } else {
+                    stepPromise = exportAsRasterPage(pdfDoc, page, pageSizeMode);
+                }
+
+                return stepPromise.then(function () {
                     i++;
                     if (onStep) onStep(i, pageList.length);
                     return yieldFrame().then(next);
                 });
             }
+
+            function exportAsRasterPage(targetDoc, page, sizeMode) {
+                return targetDoc.embedJpg(dataUrlToBytes(page.dataUrl)).then(function (image) {
+                    var rot = page.rotation || 0;
+                    var isRot = rot === 90 || rot === 270;
+                    var iw = isRot ? image.height : image.width;
+                    var ih = isRot ? image.width : image.height;
+                    var outPage;
+                    if (sizeMode && PAGE_SIZES[sizeMode]) {
+                        var ps = PAGE_SIZES[sizeMode];
+                        var land = iw > ih;
+                        var pw = land ? ps.h : ps.w;
+                        var ph = land ? ps.w : ps.h;
+                        outPage = targetDoc.addPage([pw, ph]);
+                        var s = Math.min((pw - 24) / iw, (ph - 24) / ih);
+                        var dw = image.width * s, dh = image.height * s;
+                        outPage.drawImage(image, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+                    } else {
+                        outPage = targetDoc.addPage([iw, ih]);
+                        outPage.drawImage(image, rot !== 0
+                            ? { x: iw / 2, y: ih / 2, width: image.width, height: image.height, rotate: PDFLib.degrees(rot) }
+                            : { x: 0, y: 0, width: image.width, height: image.height });
+                    }
+                    if (window.EEnigmaArchitect && page.annotations && page.annotations.length) {
+                        window.EEnigmaArchitect.attachNativeCommentsToPdfPage(targetDoc, outPage, page.annotations);
+                    }
+                });
+            }
+
             return next();
         });
     }
@@ -1372,10 +3186,12 @@
             '<div class="form-row">' +
             '<div class="form-group"><label for="saveMetaTitle">Título (opcional):</label><input type="text" id="saveMetaTitle" placeholder="Sin título"></div>' +
             '<div class="form-group"><label for="saveMetaAuthor">Autor (opcional):</label><input type="text" id="saveMetaAuthor" placeholder="Autor"></div></div>';
+        var icoShare = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+        var icoSave = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
         openToolModal('💾 Guardar PDF', html, [
             { label: 'Cancelar', class: 'btn-secondary', action: 'cancel', handler: closeToolModal },
-            { label: '📨 Compartir', class: 'btn-info', action: 'share', handler: function () { executeExport(true); } },
-            { label: '💾 Guardar', class: 'btn-success', action: 'save', handler: function () { executeExport(false); } }
+            { label: 'Compartir', icon: icoShare, class: 'btn-info', action: 'share', handler: function () { executeExport(true); } },
+            { label: 'Guardar', icon: icoSave, class: 'btn-success', action: 'save', handler: function () { executeExport(false); } }
         ]);
     }
 
@@ -1411,11 +3227,27 @@
                 }).catch(function (err) { hideProgress(); showError('Error al ensamblar: ' + err.message); });
                 return;
             }
+            var qKey = el('saveQuality').value || 'high';
+            var curPage = pages[i];
+            var onlyOrigOrArch = (curPage.dataUrl === curPage.baseDataUrl) || (curPage.architectPreviewUrl && curPage.dataUrl === curPage.architectPreviewUrl);
+            var preserveVec = (qKey === 'high' && !sizeMode && curPage.sourceDocId && onlyOrigOrArch && !curPage.rasterDirty && !(curPage.layers && curPage.layers.length));
+            if (preserveVec) {
+                opt.push(curPage);
+                i++;
+                yieldFrame().then(next);
+                return;
+            }
             updateProgress((i / pages.length) * 42, 'Optimizando pág. ' + (i + 1) + ' de ' + pages.length + '...');
-            convertToJpeg(pages[i].dataUrl, level.jpeg, 1).then(function (res) {
-                opt.push({ dataUrl: res.dataUrl, width: res.width, height: res.height, rotation: pages[i].rotation || 0 });
+            convertToJpeg(curPage.dataUrl, level.jpeg, 1).then(function (res) {
+                opt.push(Object.assign({}, curPage, {
+                    dataUrl: res.dataUrl,
+                    width: res.width,
+                    height: res.height,
+                    rotation: curPage.rotation || 0,
+                    _forceRaster: true
+                }));
                 i++; return yieldFrame();
-            }).then(next).catch(function () { opt.push(pages[i]); i++; next(); });
+            }).then(next).catch(function () { opt.push(curPage); i++; next(); });
         }
         next();
     }
@@ -1550,6 +3382,12 @@
 
     function jumpToPageFromInput() {
         var n = parseInt(navJumpInput.value, 10);
+        if (n === 105 && canTriggerEgg(6)) {
+            navJumpInput.value = '';
+            closeNavPanel();
+            openSixthEnigmaEasterEgg();
+            return;
+        }
         if (isNaN(n) || n < 1 || n > pages.length) { showToast('Número entre 1 y ' + pages.length, 'error'); return; }
         scrollToPage(n - 1); navJumpInput.value = '';
         if (window.innerWidth <= 768) closeNavPanel();
@@ -1625,7 +3463,7 @@
     function loadViewerImage() {
         if (!pages[viewerCurrentIndex]) return;
         viewerImage.src = pages[viewerCurrentIndex].dataUrl;
-        viewerCounter.textContent = (viewerCurrentIndex + 1) + ' / ' + pages.length;
+        viewerCounter.textContent = 'Pág. ' + (viewerCurrentIndex + 1) + ' / ' + pages.length;
         resetViewerTransform();
     }
     function closeViewer() { viewerModal.classList.remove('active'); document.body.style.overflow = ''; resetViewerTransform(); }
@@ -1704,70 +3542,338 @@
         });
     }
 
-    /* ── EDITAR 1: Marca de Agua PRO (Texto o Logo + Vista Previa) ── */
+    /* ── Colocador Visual Interactivo (Mover libremente + Redimensionar desde 4 esquinas) ── */
+    var visualPlacerEl = null;
+
+    function trimCanvasAlpha(srcCanvas) {
+        var w = srcCanvas.width, h = srcCanvas.height;
+        var ctx = srcCanvas.getContext('2d');
+        var data = ctx.getImageData(0, 0, w, h).data;
+        var minX = w, minY = h, maxX = -1, maxY = -1;
+        for (var y = 0; y < h; y++) {
+            var row = y * w * 4;
+            for (var x = 0; x < w; x++) {
+                if (data[row + x * 4 + 3] > 8) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return null;
+        var pad = 6;
+        minX = Math.max(0, minX - pad);
+        minY = Math.max(0, minY - pad);
+        maxX = Math.min(w - 1, maxX + pad);
+        maxY = Math.min(h - 1, maxY + pad);
+        var cw = maxX - minX + 1, ch = maxY - minY + 1;
+        var out = document.createElement('canvas');
+        out.width = cw; out.height = ch;
+        out.getContext('2d').drawImage(srcCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
+        return { dataUrl: out.toDataURL('image/png'), width: cw, height: ch, aspect: cw / Math.max(1, ch) };
+    }
+
+    function openVisualPlacer(cfg) {
+        // cfg: { title, confirmLabel, page, initialBox:{cx,cy,wNorm,hNorm}, lockAspect, renderContent(boxInner, boxState, pagePxW, pagePxH), onConfirm(boxState), onCancel() }
+        if (visualPlacerEl && visualPlacerEl.parentNode) visualPlacerEl.parentNode.removeChild(visualPlacerEl);
+        var page = cfg.page;
+        if (!page) return;
+        var pageAspect = (page.width || 1200) / Math.max(1, page.height || 1600);
+
+        var st = {
+            cx: cfg.initialBox ? cfg.initialBox.cx : 0.5,
+            cy: cfg.initialBox ? cfg.initialBox.cy : 0.5,
+            wNorm: cfg.initialBox ? cfg.initialBox.wNorm : 0.34,
+            hNorm: cfg.initialBox ? cfg.initialBox.hNorm : 0.14
+        };
+        var lockAspect = cfg.lockAspect !== false;
+        var boxAspectPx = (st.wNorm * (page.width || 1200)) / Math.max(1, st.hNorm * (page.height || 1600));
+
+        var modal = document.createElement('div');
+        modal.id = 'visualPlacerModal';
+        modal.className = 'vp-modal active';
+        modal.innerHTML =
+            '<div class="vp-header">' +
+                '<button type="button" class="vp-btn vp-btn-back" id="vpBackBtn">← Volver</button>' +
+                '<div class="vp-title">' + escapeHtml(cfg.title || 'Colocar en página') + '</div>' +
+                '<button type="button" class="vp-btn vp-btn-confirm" id="vpConfirmBtn">' + escapeHtml(cfg.confirmLabel || '✓ Aplicar') + '</button>' +
+            '</div>' +
+            '<div class="vp-hint">Arrastra para mover libremente · Ajusta el tamaño desde cualquiera de las 4 esquinas</div>' +
+            '<div class="vp-stage" id="vpStage">' +
+                '<div class="vp-page-frame" id="vpPageFrame">' +
+                    '<img class="vp-page-img" id="vpPageImg" alt="Página" draggable="false">' +
+                    '<div class="vp-box" id="vpBox">' +
+                        '<div class="vp-box-inner" id="vpBoxInner"></div>' +
+                        '<div class="vp-handle nw" data-corner="nw" aria-label="Esquina superior izquierda"></div>' +
+                        '<div class="vp-handle ne" data-corner="ne" aria-label="Esquina superior derecha"></div>' +
+                        '<div class="vp-handle sw" data-corner="sw" aria-label="Esquina inferior izquierda"></div>' +
+                        '<div class="vp-handle se" data-corner="se" aria-label="Esquina inferior derecha"></div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="vp-footer">' +
+                '<span class="vp-readout" id="vpReadout">Pos: 50%, 50% · 34%</span>' +
+                '<div class="vp-quick-btns">' +
+                    '<button type="button" class="vp-qbtn" id="vpShrinkBtn" aria-label="Reducir">−</button>' +
+                    '<button type="button" class="vp-qbtn" id="vpGrowBtn" aria-label="Expandir">+</button>' +
+                    '<button type="button" class="vp-qbtn" id="vpCenterBtn">Centrar</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+        visualPlacerEl = modal;
+
+        var frame = modal.querySelector('#vpPageFrame');
+        var imgEl = modal.querySelector('#vpPageImg');
+        var boxEl = modal.querySelector('#vpBox');
+        var innerEl = modal.querySelector('#vpBoxInner');
+        var readout = modal.querySelector('#vpReadout');
+        imgEl.src = page.dataUrl;
+
+        function clampState() {
+            st.wNorm = Math.max(0.07, Math.min(0.95, st.wNorm));
+            if (lockAspect) {
+                st.hNorm = (st.wNorm * pageAspect) / Math.max(0.05, boxAspectPx);
+                if (st.hNorm > 0.92) {
+                    st.hNorm = 0.92;
+                    st.wNorm = (st.hNorm * boxAspectPx) / Math.max(0.05, pageAspect);
+                }
+            } else {
+                st.hNorm = Math.max(0.04, Math.min(0.92, st.hNorm));
+            }
+            var hw = st.wNorm / 2, hh = st.hNorm / 2;
+            st.cx = Math.max(hw * 0.35, Math.min(1 - hw * 0.35, st.cx));
+            st.cy = Math.max(hh * 0.35, Math.min(1 - hh * 0.35, st.cy));
+        }
+
+        function syncBoxUI() {
+            clampState();
+            boxEl.style.left = ((st.cx - st.wNorm / 2) * 100) + '%';
+            boxEl.style.top = ((st.cy - st.hNorm / 2) * 100) + '%';
+            boxEl.style.width = (st.wNorm * 100) + '%';
+            boxEl.style.height = (st.hNorm * 100) + '%';
+            if (readout) {
+                readout.textContent = 'X: ' + Math.round(st.cx * 100) + '% · Y: ' + Math.round(st.cy * 100) + '% · Ancho: ' + Math.round(st.wNorm * 100) + '%';
+            }
+            if (typeof cfg.renderContent === 'function') {
+                var r = frame.getBoundingClientRect();
+                cfg.renderContent(innerEl, st, r.width || 300, r.height || 400);
+            }
+        }
+
+        imgEl.onload = function () { syncBoxUI(); };
+        setTimeout(syncBoxUI, 40);
+
+        var activeDrag = null;
+        function getXY(e) {
+            var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+            return { x: t.clientX, y: t.clientY };
+        }
+        function onStart(e) {
+            var h = e.target.closest ? e.target.closest('.vp-handle') : null;
+            var onBox = e.target.closest ? e.target.closest('#vpBox') : null;
+            if (!h && !onBox) return;
+            e.preventDefault();
+            var pt = getXY(e);
+            var fr = frame.getBoundingClientRect();
+            activeDrag = {
+                mode: h ? 'resize' : 'move',
+                corner: h ? h.getAttribute('data-corner') : null,
+                sx: pt.x, sy: pt.y,
+                fw: Math.max(1, fr.width), fh: Math.max(1, fr.height),
+                orig: { cx: st.cx, cy: st.cy, wNorm: st.wNorm, hNorm: st.hNorm }
+            };
+            boxEl.classList.add('dragging');
+            vibrate(10);
+        }
+        function onMove(e) {
+            if (!activeDrag) return;
+            e.preventDefault();
+            var pt = getXY(e);
+            var dx = (pt.x - activeDrag.sx) / activeDrag.fw;
+            var dy = (pt.y - activeDrag.sy) / activeDrag.fh;
+            var o = activeDrag.orig;
+
+            if (activeDrag.mode === 'move') {
+                st.cx = o.cx + dx;
+                st.cy = o.cy + dy;
+            } else {
+                var c = activeDrag.corner;
+                var oL = o.cx - o.wNorm / 2, oR = o.cx + o.wNorm / 2;
+                var oT = o.cy - o.hNorm / 2, oB = o.cy + o.hNorm / 2;
+                var nL = oL, nR = oR, nT = oT, nB = oB;
+                if (c === 'nw' || c === 'sw') nL = Math.min(oR - 0.07, oL + dx);
+                if (c === 'ne' || c === 'se') nR = Math.max(oL + 0.07, oR + dx);
+                if (c === 'nw' || c === 'ne') nT = Math.min(oB - 0.04, oT + dy);
+                if (c === 'sw' || c === 'se') nB = Math.max(oT + 0.04, oB + dy);
+
+                var reqW = Math.max(0.07, Math.min(0.95, nR - nL));
+                var reqH = Math.max(0.04, Math.min(0.92, nB - nT));
+                if (lockAspect) {
+                    var sW = reqW / Math.max(0.01, o.wNorm);
+                    var sH = reqH / Math.max(0.01, o.hNorm);
+                    var sc = (Math.abs(sW - 1) >= Math.abs(sH - 1)) ? sW : sH;
+                    var w2 = Math.max(0.07, Math.min(0.95, o.wNorm * sc));
+                    var h2 = (w2 * pageAspect) / Math.max(0.05, boxAspectPx);
+                    if (h2 > 0.92) { h2 = 0.92; w2 = (h2 * boxAspectPx) / Math.max(0.05, pageAspect); }
+                    st.wNorm = w2;
+                    st.hNorm = h2;
+                    // Anclar exactamente la esquina opuesta
+                    st.cx = (c === 'nw' || c === 'sw') ? (oR - w2 / 2) : (oL + w2 / 2);
+                    st.cy = (c === 'nw' || c === 'ne') ? (oB - h2 / 2) : (oT + h2 / 2);
+                } else {
+                    st.wNorm = reqW;
+                    st.hNorm = reqH;
+                    st.cx = (nL + nR) / 2;
+                    st.cy = (nT + nB) / 2;
+                }
+            }
+            syncBoxUI();
+        }
+        function onEnd() {
+            if (!activeDrag) return;
+            activeDrag = null;
+            boxEl.classList.remove('dragging');
+        }
+
+        frame.addEventListener('touchstart', onStart, { passive: false });
+        frame.addEventListener('mousedown', onStart);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchend', onEnd);
+        window.addEventListener('mouseup', onEnd);
+
+        function cleanup() {
+            window.removeEventListener('touchmove', onMove);
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('touchend', onEnd);
+            window.removeEventListener('mouseup', onEnd);
+            if (modal.parentNode) modal.parentNode.removeChild(modal);
+            if (visualPlacerEl === modal) visualPlacerEl = null;
+        }
+
+        modal.querySelector('#vpShrinkBtn').onclick = function () {
+            st.wNorm *= 0.88;
+            if (!lockAspect) st.hNorm *= 0.88;
+            syncBoxUI(); vibrate(8);
+        };
+        modal.querySelector('#vpGrowBtn').onclick = function () {
+            st.wNorm *= 1.13;
+            if (!lockAspect) st.hNorm *= 1.13;
+            syncBoxUI(); vibrate(8);
+        };
+        modal.querySelector('#vpCenterBtn').onclick = function () {
+            st.cx = 0.5; st.cy = 0.5; syncBoxUI(); vibrate(10);
+        };
+        modal.querySelector('#vpBackBtn').onclick = function () {
+            cleanup();
+            if (typeof cfg.onCancel === 'function') cfg.onCancel();
+        };
+        modal.querySelector('#vpConfirmBtn').onclick = function () {
+            var finalState = { cx: st.cx, cy: st.cy, wNorm: st.wNorm, hNorm: st.hNorm };
+            cleanup();
+            vibrate(16);
+            if (typeof cfg.onConfirm === 'function') cfg.onConfirm(finalState);
+        };
+    }
+
+    /* ── EDITAR 1: Marca de Agua PRO (Texto o Logo + Mover Libre + 4 Esquinas) ── */
+    function computeWatermarkBoxMetrics(ctx, w, h, opts, scaleRatio) {
+        var size = opts.size * (scaleRatio || 1);
+        var bw, bh;
+        if (opts.type === 'image' && opts.img) {
+            var asp = opts.img.width / Math.max(1, opts.img.height);
+            bw = (opts.customBox && opts.customBox.wNorm) ? (opts.customBox.wNorm * w) : (size * 3);
+            bh = bw / asp;
+        } else {
+            ctx.save();
+            ctx.font = 'bold ' + Math.max(6, size) + 'px Arial, sans-serif';
+            var tw = Math.max(size * 1.4, ctx.measureText(opts.text || 'MARCA').width);
+            ctx.restore();
+            bw = tw + size * 0.25;
+            bh = size * 1.28;
+        }
+        var cx = w / 2, cy = h / 2;
+        if (opts.customBox) {
+            cx = opts.customBox.cx * w;
+            cy = opts.customBox.cy * h;
+        } else if (opts.position === 'top-left') {
+            var ml = Math.max(18 * (scaleRatio || 1), 10);
+            cx = ml + bw / 2; cy = ml + bh / 2;
+        } else if (opts.position === 'top-right') {
+            var mr = Math.max(18 * (scaleRatio || 1), 10);
+            cx = w - mr - bw / 2; cy = mr + bh / 2;
+        } else if (opts.position === 'bottom-left') {
+            var mbl = Math.max(18 * (scaleRatio || 1), 10);
+            cx = mbl + bw / 2; cy = h - mbl - bh / 2;
+        } else if (opts.position === 'bottom-right') {
+            var mbr = Math.max(18 * (scaleRatio || 1), 10);
+            cx = w - mbr - bw / 2; cy = h - mbr - bh / 2;
+        }
+        return { cx: cx, cy: cy, bw: bw, bh: bh };
+    }
+
     function drawWatermarkOnCtx(ctx, w, h, opts, scaleRatio) {
         var size = opts.size * (scaleRatio || 1);
         ctx.save();
         ctx.globalAlpha = opts.opacity;
         if (opts.type === 'image' && opts.img) {
-            var asp = opts.img.width / opts.img.height;
-            var dw = size * 3, dh = dw / asp;
-            if (opts.position === 'center') {
+            var asp = opts.img.width / Math.max(1, opts.img.height);
+            if (opts.position === 'diagonal') {
+                var dw0 = size * 3, dh0 = dw0 / asp;
                 ctx.translate(w / 2, h / 2); ctx.rotate(opts.angle * Math.PI / 180);
-                ctx.drawImage(opts.img, -dw / 2, -dh / 2, dw, dh);
-            } else if (opts.position === 'diagonal') {
-                ctx.translate(w / 2, h / 2); ctx.rotate(opts.angle * Math.PI / 180);
-                var stepX = Math.max(dw * 1.5, 90), stepY = Math.max(dh * 1.8, 90);
+                var stepX = Math.max(dw0 * 1.5, 90), stepY = Math.max(dh0 * 1.8, 90);
                 for (var gy = -h; gy < h; gy += stepY)
-                    for (var gx = -w; gx < w; gx += stepX) ctx.drawImage(opts.img, gx - dw / 2, gy - dh / 2, dw, dh);
+                    for (var gx = -w; gx < w; gx += stepX) ctx.drawImage(opts.img, gx - dw0 / 2, gy - dh0 / 2, dw0, dh0);
             } else {
-                var m = 24 * (scaleRatio || 1);
-                var px = opts.position.indexOf('left') >= 0 ? m + dw / 2 : w - m - dw / 2;
-                var py = opts.position.indexOf('top') === 0 ? m + dh / 2 : h - m - dh / 2;
-                ctx.translate(px, py); ctx.rotate(opts.angle * Math.PI / 180);
-                ctx.drawImage(opts.img, -dw / 2, -dh / 2, dw, dh);
+                var mImg = computeWatermarkBoxMetrics(ctx, w, h, opts, scaleRatio);
+                ctx.translate(mImg.cx, mImg.cy);
+                ctx.rotate(opts.angle * Math.PI / 180);
+                ctx.drawImage(opts.img, -mImg.bw / 2, -mImg.bh / 2, mImg.bw, mImg.bh);
             }
         } else {
             ctx.fillStyle = opts.color;
             ctx.font = 'bold ' + Math.max(6, size) + 'px Arial, sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            if (opts.position === 'center') {
-                ctx.translate(w / 2, h / 2); ctx.rotate(opts.angle * Math.PI / 180);
-                ctx.fillText(opts.text, 0, 0);
-            } else if (opts.position === 'diagonal') {
+            if (opts.position === 'diagonal') {
                 ctx.translate(w / 2, h / 2); ctx.rotate(opts.angle * Math.PI / 180);
                 var sp = Math.max(size * 3.1, 60 * (scaleRatio || 1));
                 for (var y = -h; y < h; y += sp)
                     for (var x = -w; x < w; x += sp) ctx.fillText(opts.text, x, y);
             } else {
-                var margin = Math.max(size, 24 * (scaleRatio || 1));
-                var tx = opts.position.indexOf('left') >= 0 ? margin : w - margin;
-                var ty = opts.position.indexOf('top') === 0 ? margin : h - margin;
-                ctx.textAlign = opts.position.indexOf('left') >= 0 ? 'left' : 'right';
-                ctx.translate(tx, ty); ctx.rotate(opts.angle * Math.PI / 180);
+                var mTxt = computeWatermarkBoxMetrics(ctx, w, h, opts, scaleRatio);
+                ctx.translate(mTxt.cx, mTxt.cy);
+                ctx.rotate(opts.angle * Math.PI / 180);
                 ctx.fillText(opts.text, 0, 0);
             }
         }
         ctx.restore();
     }
 
+    var wmCustomBox = null;
+
     function openWatermarkTool() {
         pendingWatermarkImg = null;
+        wmCustomBox = null;
         var html =
-            '<div class="preview-box"><canvas id="wmPreview"></canvas></div>' +
+            '<div class="preview-box vp-inline-wrap"><canvas id="wmPreview" style="touch-action:none;"></canvas></div>' +
+            '<div id="wmPlaceRow" class="vp-inline-bar" style="display:none;">' +
+                '<span class="vp-inline-tip">Arrastra o ajusta el tamaño desde las 4 esquinas</span>' +
+                '<button type="button" class="btn btn-sm btn-primary" id="wmFullPlaceBtn">✥ Pantalla completa</button>' +
+            '</div>' +
             '<div class="form-row">' +
             '<div class="form-group"><label for="wmType">Tipo:</label>' +
             '<select id="wmType"><option value="text" selected>Texto</option><option value="image">Imagen / Logo</option></select></div>' +
             '<div class="form-group"><label for="wmPosition">Posición:</label>' +
-            '<select id="wmPosition"><option value="center">Centro</option><option value="diagonal" selected>Diagonal (repetido)</option>' +
-            '<option value="top-left">Sup. Izquierda</option><option value="top-right">Sup. Derecha</option>' +
-            '<option value="bottom-left">Inf. Izquierda</option><option value="bottom-right">Inf. Derecha</option></select></div></div>' +
+            '<select id="wmPosition"><option value="center">Única (Libre / Centro)</option><option value="diagonal" selected>Diagonal (repetido)</option>' +
+            '<option value="top-left">Única · Sup. Izquierda</option><option value="top-right">Única · Sup. Derecha</option>' +
+            '<option value="bottom-left">Única · Inf. Izquierda</option><option value="bottom-right">Única · Inf. Derecha</option></select></div></div>' +
             '<div id="wmTextGroup" class="form-group"><label for="wmText">Texto:</label><input type="text" id="wmText" value="CONFIDENCIAL"></div>' +
             '<div id="wmImgGroup" class="form-group" style="display:none;">' +
             '<button type="button" class="btn btn-sm btn-info" id="wmPickImgBtn">🖼️ Elegir imagen / logo</button> ' +
             '<span id="wmImgStatus" style="font-size:0.8em;color:var(--text-muted);">Sin imagen</span></div>' +
             '<div class="form-row">' +
-            '<div class="form-group"><label for="wmSize">Tamaño: <span id="wmSizeVal">64</span></label><input type="range" id="wmSize" min="16" max="200" value="64"></div>' +
+            '<div class="form-group"><label for="wmSize">Tamaño: <span id="wmSizeVal">64</span></label><input type="range" id="wmSize" min="16" max="260" value="64"></div>' +
             '<div class="form-group"><label for="wmOpacity">Opacidad: <span id="wmOpacityVal">28</span>%</label><input type="range" id="wmOpacity" min="5" max="100" value="28"></div></div>' +
             '<div class="form-row">' +
             '<div class="form-group"><label for="wmAngle">Ángulo (°):</label><input type="number" id="wmAngle" value="-30" min="-180" max="180"></div>' +
@@ -1781,29 +3887,201 @@
 
         var pvIdx = getTargetPreviewIndex(), sample = null;
         var pvCanvas = el('wmPreview');
+        var placeRow = el('wmPlaceRow');
+        var lastBoxPx = null;
+
         function readOpts() {
+            var posVal = el('wmPosition').value;
             return {
                 type: el('wmType').value, text: el('wmText').value || 'MARCA', img: pendingWatermarkImg,
                 size: parseInt(el('wmSize').value, 10) || 64,
                 opacity: (parseInt(el('wmOpacity').value, 10) || 28) / 100,
                 angle: parseInt(el('wmAngle').value, 10) || 0,
                 color: el('wmColor').value || '#dc2626',
-                position: el('wmPosition').value
+                position: posVal,
+                customBox: posVal === 'diagonal' ? null : wmCustomBox
             };
         }
+
+        function drawInlineHandles(ctx, box) {
+            var x = box.cx - box.bw / 2, y = box.cy - box.bh / 2;
+            ctx.save();
+            ctx.strokeStyle = '#F59E0B';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([5, 4]);
+            ctx.strokeRect(x, y, box.bw, box.bh);
+            ctx.setLineDash([]);
+            var pts = [
+                [x, y], [x + box.bw, y],
+                [x, y + box.bh], [x + box.bw, y + box.bh]
+            ];
+            for (var k = 0; k < pts.length; k++) {
+                ctx.beginPath();
+                ctx.arc(pts[k][0], pts[k][1], 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#F59E0B';
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
         function updatePv() {
             if (!sample || !pvCanvas) return;
+            var opts = readOpts();
+            var isSingle = opts.position !== 'diagonal';
+            if (placeRow) placeRow.style.display = isSingle ? 'flex' : 'none';
             pvCanvas.width = sample.width; pvCanvas.height = sample.height;
             var ctx = pvCanvas.getContext('2d');
             ctx.drawImage(sample, 0, 0);
-            drawWatermarkOnCtx(ctx, pvCanvas.width, pvCanvas.height, readOpts(), pvCanvas.width / pages[pvIdx].width);
+            var sr = pvCanvas.width / pages[pvIdx].width;
+            drawWatermarkOnCtx(ctx, pvCanvas.width, pvCanvas.height, opts, sr);
+            if (isSingle && (opts.type !== 'image' || opts.img)) {
+                lastBoxPx = computeWatermarkBoxMetrics(ctx, pvCanvas.width, pvCanvas.height, opts, sr);
+                drawInlineHandles(ctx, lastBoxPx);
+            } else {
+                lastBoxPx = null;
+            }
         }
         makePreviewSample(pages[pvIdx].dataUrl, 380).then(function (s) { sample = s; updatePv(); });
+
+        // Interacción táctil directa sobre la vista previa para marca de agua única (mover + 4 esquinas)
+        var pvDrag = null;
+        function pvPt(e) {
+            var r = pvCanvas.getBoundingClientRect();
+            var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+            return {
+                x: (t.clientX - r.left) * (pvCanvas.width / Math.max(1, r.width)),
+                y: (t.clientY - r.top) * (pvCanvas.height / Math.max(1, r.height))
+            };
+        }
+        function onPvDown(e) {
+            if (!lastBoxPx || el('wmPosition').value === 'diagonal') return;
+            var pt = pvPt(e);
+            var b = lastBoxPx;
+            var corners = [
+                { id: 'nw', x: b.cx - b.bw / 2, y: b.cy - b.bh / 2 },
+                { id: 'ne', x: b.cx + b.bw / 2, y: b.cy - b.bh / 2 },
+                { id: 'sw', x: b.cx - b.bw / 2, y: b.cy + b.bh / 2 },
+                { id: 'se', x: b.cx + b.bw / 2, y: b.cy + b.bh / 2 }
+            ];
+            var hitCorner = null, bestD = 22;
+            for (var ci = 0; ci < corners.length; ci++) {
+                var d = Math.hypot(pt.x - corners[ci].x, pt.y - corners[ci].y);
+                if (d <= bestD) { bestD = d; hitCorner = corners[ci].id; }
+            }
+            var inBox = pt.x >= b.cx - b.bw / 2 - 12 && pt.x <= b.cx + b.bw / 2 + 12 &&
+                        pt.y >= b.cy - b.bh / 2 - 12 && pt.y <= b.cy + b.bh / 2 + 12;
+            if (!hitCorner && !inBox) return;
+            e.preventDefault();
+            pvDrag = {
+                mode: hitCorner ? 'resize' : 'move',
+                corner: hitCorner,
+                sx: pt.x, sy: pt.y,
+                origBox: { cx: b.cx, cy: b.cy, bw: b.bw, bh: b.bh },
+                origSize: parseInt(el('wmSize').value, 10) || 64
+            };
+            vibrate(8);
+        }
+        function onPvMove(e) {
+            if (!pvDrag) return;
+            e.preventDefault();
+            var pt = pvPt(e);
+            var ob = pvDrag.origBox;
+            if (pvDrag.mode === 'move') {
+                var ncx = Math.max(0.04, Math.min(0.96, (ob.cx + (pt.x - pvDrag.sx)) / pvCanvas.width));
+                var ncy = Math.max(0.04, Math.min(0.96, (ob.cy + (pt.y - pvDrag.sy)) / pvCanvas.height));
+                wmCustomBox = { cx: ncx, cy: ncy, wNorm: ob.bw / pvCanvas.width, hNorm: ob.bh / pvCanvas.height };
+            } else {
+                var c = pvDrag.corner;
+                var oL = ob.cx - ob.bw / 2, oR = ob.cx + ob.bw / 2;
+                var oT = ob.cy - ob.bh / 2, oB = ob.cy + ob.bh / 2;
+                var dx = pt.x - pvDrag.sx, dy = pt.y - pvDrag.sy;
+                var nL = (c === 'nw' || c === 'sw') ? Math.min(oR - 20, oL + dx) : oL;
+                var nR = (c === 'ne' || c === 'se') ? Math.max(oL + 20, oR + dx) : oR;
+                var nT = (c === 'nw' || c === 'ne') ? Math.min(oB - 14, oT + dy) : oT;
+                var nB = (c === 'sw' || c === 'se') ? Math.max(oT + 14, oB + dy) : oB;
+                var sW = (nR - nL) / Math.max(1, ob.bw);
+                var sH = (nB - nT) / Math.max(1, ob.bh);
+                var sc = Math.max(0.25, Math.min(4.2, (Math.abs(sW - 1) >= Math.abs(sH - 1)) ? sW : sH));
+                var newSize = Math.max(16, Math.min(260, Math.round(pvDrag.origSize * sc)));
+                el('wmSize').value = String(newSize);
+                if (el('wmSizeVal')) el('wmSizeVal').textContent = String(newSize);
+                var newW = ob.bw * (newSize / Math.max(1, pvDrag.origSize));
+                var newH = ob.bh * (newSize / Math.max(1, pvDrag.origSize));
+                var anchorCx = (c === 'nw' || c === 'sw') ? (oR - newW / 2) : (oL + newW / 2);
+                var anchorCy = (c === 'nw' || c === 'ne') ? (oB - newH / 2) : (oT + newH / 2);
+                wmCustomBox = {
+                    cx: Math.max(0.04, Math.min(0.96, anchorCx / pvCanvas.width)),
+                    cy: Math.max(0.04, Math.min(0.96, anchorCy / pvCanvas.height)),
+                    wNorm: newW / pvCanvas.width,
+                    hNorm: newH / pvCanvas.height
+                };
+            }
+            updatePv();
+        }
+        function onPvUp() { pvDrag = null; }
+        pvCanvas.addEventListener('touchstart', onPvDown, { passive: false });
+        pvCanvas.addEventListener('touchmove', onPvMove, { passive: false });
+        pvCanvas.addEventListener('touchend', onPvUp);
+        pvCanvas.addEventListener('mousedown', onPvDown);
+        pvCanvas.addEventListener('mousemove', onPvMove);
+        pvCanvas.addEventListener('mouseup', onPvUp);
+
+        if (el('wmFullPlaceBtn')) {
+            el('wmFullPlaceBtn').onclick = function () {
+                var opts = readOpts();
+                if (opts.type === 'image' && !opts.img) { showError('Primero elige una imagen o logo'); return; }
+                var pg = pages[pvIdx];
+                var tmpC = document.createElement('canvas');
+                var m = computeWatermarkBoxMetrics(tmpC.getContext('2d'), pg.width, pg.height, opts, 1);
+                var initW = Math.max(0.1, Math.min(0.88, m.bw / pg.width));
+                var initH = Math.max(0.05, Math.min(0.85, m.bh / pg.height));
+                var baseSize = opts.size;
+                openVisualPlacer({
+                    title: 'Colocar Marca de Agua',
+                    confirmLabel: '✓ Usar posición',
+                    page: pg,
+                    lockAspect: true,
+                    initialBox: { cx: m.cx / pg.width, cy: m.cy / pg.height, wNorm: initW, hNorm: initH },
+                    renderContent: function (inner, bst, fW) {
+                        var ratio = bst.wNorm / Math.max(0.01, initW);
+                        if (opts.type === 'image' && opts.img) {
+                            inner.innerHTML = '';
+                            var im = document.createElement('img');
+                            im.src = opts.img.src;
+                            im.style.cssText = 'width:100%;height:100%;object-fit:contain;opacity:' + opts.opacity + ';transform:rotate(' + opts.angle + 'deg);pointer-events:none;';
+                            inner.appendChild(im);
+                        } else {
+                            var fontPx = Math.max(8, baseSize * ratio * (fW / pg.width));
+                            inner.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:visible;pointer-events:none;">' +
+                                '<span style="font-family:Arial,sans-serif;font-weight:700;white-space:nowrap;color:' + escapeHtml(opts.color) + ';opacity:' + opts.opacity + ';font-size:' + fontPx.toFixed(1) + 'px;transform:rotate(' + opts.angle + 'deg);">' +
+                                escapeHtml(opts.text) + '</span></div>';
+                        }
+                    },
+                    onConfirm: function (res) {
+                        var ratio = res.wNorm / Math.max(0.01, initW);
+                        var newSize = Math.max(16, Math.min(260, Math.round(baseSize * ratio)));
+                        el('wmSize').value = String(newSize);
+                        if (el('wmSizeVal')) el('wmSizeVal').textContent = String(newSize);
+                        wmCustomBox = { cx: res.cx, cy: res.cy, wNorm: res.wNorm, hNorm: res.hNorm };
+                        updatePv();
+                        showToast('Posición y tamaño actualizados', 'success');
+                    }
+                });
+            };
+        }
 
         el('wmType').onchange = function () {
             var isImg = el('wmType').value === 'image';
             el('wmTextGroup').style.display = isImg ? 'none' : 'block';
             el('wmImgGroup').style.display = isImg ? 'block' : 'none';
+            wmCustomBox = null;
+            updatePv();
+        };
+        el('wmPosition').onchange = function () {
+            wmCustomBox = null;
             updatePv();
         };
         el('wmPickImgBtn').onclick = function () { watermarkImgInput.click(); };
@@ -1815,15 +4093,22 @@
                 loadImage(ev.target.result).then(function (im) {
                     pendingWatermarkImg = im;
                     if (el('wmImgStatus')) el('wmImgStatus').textContent = f.name;
+                    wmCustomBox = null;
                     updatePv();
                 });
             };
             r.readAsDataURL(f);
         };
-        ['wmText', 'wmSize', 'wmOpacity', 'wmAngle', 'wmColor', 'wmPosition'].forEach(function (id) {
+        ['wmText', 'wmSize', 'wmOpacity', 'wmAngle', 'wmColor'].forEach(function (id) {
             var node = el(id);
             if (node) node.addEventListener('input', function () {
-                if (id === 'wmSize' && el('wmSizeVal')) el('wmSizeVal').textContent = node.value;
+                if (id === 'wmSize') {
+                    if (el('wmSizeVal')) el('wmSizeVal').textContent = node.value;
+                    if (wmCustomBox) {
+                        // Mantener centro libre mientras se cambia tamaño desde el slider
+                        wmCustomBox = { cx: wmCustomBox.cx, cy: wmCustomBox.cy };
+                    }
+                }
                 if (id === 'wmOpacity' && el('wmOpacityVal')) el('wmOpacityVal').textContent = node.value;
                 updatePv();
             });
@@ -1831,13 +4116,15 @@
     }
 
     function applyWatermark() {
+        var posVal = el('wmPosition').value;
         var opts = {
             type: el('wmType').value, text: el('wmText').value || 'MARCA', img: pendingWatermarkImg,
             size: parseInt(el('wmSize').value, 10) || 64,
             opacity: (parseInt(el('wmOpacity').value, 10) || 28) / 100,
             angle: parseInt(el('wmAngle').value, 10) || 0,
             color: el('wmColor').value || '#dc2626',
-            position: el('wmPosition').value
+            position: posVal,
+            customBox: posVal === 'diagonal' ? null : wmCustomBox
         };
         if (opts.type === 'image' && !opts.img) { showError('Primero elige una imagen o logo'); return; }
         var targets = resolveTargetIndexes('wmScope');
@@ -1853,7 +4140,7 @@
             }
             var idx = targets[i], p = pages[idx];
             transformImage(p.dataUrl, function (ctx, w, h) { drawWatermarkOnCtx(ctx, w, h, opts, 1); }).then(function (url) {
-                pages[idx] = { dataUrl: url, width: p.width, height: p.height, rotation: p.rotation || 0 };
+                pages[idx] = Object.assign({}, p, { dataUrl: url, baseDataUrl: url, rasterDirty: true });
                 i++; updateProgress((i / targets.length) * 94, 'Aplicando ' + i + '/' + targets.length + '...');
                 return yieldFrame();
             }).then(next).catch(function () { i++; next(); });
@@ -1966,7 +4253,7 @@
         next();
     }
 
-    /* ── EDITAR 3: Firma Digital PRO (Transparente, Tinta, Imagen, Vista Previa) ── */
+    /* ── EDITAR 3: Firma Digital PRO (Transparente + Colocación Libre con 4 Esquinas) ── */
     function openSignatureTool() {
         var html =
             '<div class="form-group"><label>Dibuja tu firma (fondo transparente):</label>' +
@@ -1982,17 +4269,14 @@
             '<button type="button" class="btn btn-sm btn-info" id="importSigBtn">Imagen</button>' +
             '<button type="button" class="btn btn-sm btn-teal" id="loadSigBtn">Cargar</button></div></div>' +
             '<div class="form-row">' +
-            '<div class="form-group"><label for="sigStroke">Grosor: <span id="sigStrokeVal">3</span>px</label><input type="range" id="sigStroke" min="1" max="10" value="3"></div>' +
-            '<div class="form-group"><label for="sigSize">Tamaño:</label><input type="number" id="sigSize" value="230" min="50" max="600"></div></div>' +
-            '<div class="form-row">' +
-            '<div class="form-group"><label for="sigX">Pos. X: <span id="sigXVal">68</span>%</label><input type="range" id="sigX" min="10" max="90" value="68"></div>' +
-            '<div class="form-group"><label for="sigY">Pos. Y: <span id="sigYVal">84</span>%</label><input type="range" id="sigY" min="10" max="95" value="84"></div></div>' +
+            '<div class="form-group"><label for="sigStroke">Grosor de trazo: <span id="sigStrokeVal">3</span>px</label><input type="range" id="sigStroke" min="1" max="10" value="3"></div>' +
             '<div class="form-group"><label for="sigScope">Aplicar a:</label>' +
-            '<select id="sigScope"><option value="current">Solo página actual</option><option value="selected">Seleccionadas</option><option value="all">Todas</option></select></div>';
+            '<select id="sigScope"><option value="current">Solo página actual</option><option value="selected">Seleccionadas</option><option value="all">Todas</option></select></div></div>' +
+            '<div class="vp-sig-callout">Al tocar <strong>Colocar en página</strong>, podrás arrastrar tu firma libremente sobre el documento y ajustar su tamaño desde las 4 esquinas antes de aplicarla.</div>';
         openToolModal('✍️ Firma Digital', html, [
             { label: 'Cancelar', class: 'btn-secondary', action: 'cancel', handler: closeToolModal },
             { label: 'Guardar Firma', class: 'btn-info', action: 'save', handler: saveSignature },
-            { label: 'Aplicar', class: 'btn-primary', action: 'apply', handler: applySignature }
+            { label: 'Colocar en página →', class: 'btn-primary', action: 'apply', handler: launchSignaturePlacer }
         ]);
         initSignatureCanvas();
     }
@@ -2029,8 +4313,6 @@
             };
         });
         el('sigStroke').oninput = function () { stroke = parseInt(this.value, 10) || 3; el('sigStrokeVal').textContent = stroke; };
-        el('sigX').oninput = function () { el('sigXVal').textContent = this.value; };
-        el('sigY').oninput = function () { el('sigYVal').textContent = this.value; };
         el('clearSigBtn').onclick = function () { ctx.clearRect(0, 0, canvas.width, canvas.height); };
         el('importSigBtn').onclick = function () { sigImgInput.click(); };
         sigImgInput.onchange = function (e) {
@@ -2065,18 +4347,45 @@
         catch (e) { showError('No se pudo guardar la firma'); }
     }
 
-    function applySignature() {
+    function launchSignaturePlacer() {
         var c = el('signatureCanvas'); if (!c) return;
-        var sigUrl = c.toDataURL('image/png');
-        var size = parseInt(el('sigSize').value, 10) || 230;
-        var xp = (parseInt(el('sigX').value, 10) || 68) / 100;
-        var yp = (parseInt(el('sigY').value, 10) || 84) / 100;
+        var trimmed = trimCanvasAlpha(c);
+        if (!trimmed) { showError('Primero dibuja o carga tu firma'); return; }
         var targets = resolveTargetIndexes('sigScope');
         if (!targets) return;
+        var previewPage = pages[targets[0]] || pages[getTargetPreviewIndex()];
+        if (!previewPage) return;
+
+        var initW = 0.34;
+        var pageAsp = (previewPage.width || 1200) / Math.max(1, previewPage.height || 1600);
+        var initH = Math.max(0.05, Math.min(0.45, (initW * pageAsp) / Math.max(0.15, trimmed.aspect)));
+
+        openVisualPlacer({
+            title: 'Colocar Firma en Página',
+            confirmLabel: '✓ Aplicar firma',
+            page: previewPage,
+            lockAspect: true,
+            initialBox: { cx: 0.65, cy: 0.80, wNorm: initW, hNorm: initH },
+            renderContent: function (inner) {
+                if (!inner.firstChild) {
+                    var im = document.createElement('img');
+                    im.src = trimmed.dataUrl;
+                    im.style.cssText = 'width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;';
+                    inner.appendChild(im);
+                }
+            },
+            onConfirm: function (box) {
+                stampSignatureAtBox(trimmed.dataUrl, targets, box);
+            }
+        });
+    }
+
+    function stampSignatureAtBox(sigUrl, targets, box) {
         closeToolModal();
         showProgress('Aplicando firma...');
         loadImage(sigUrl).then(function (sigImg) {
-            var dw = size, dh = size / (sigImg.width / sigImg.height), i = 0;
+            var asp = sigImg.width / Math.max(1, sigImg.height);
+            var i = 0;
             function next() {
                 if (i >= targets.length) {
                     saveState(); refreshAllViews(); updateProgress(100, '¡Listo!');
@@ -2085,9 +4394,11 @@
                 }
                 var idx = targets[i], p = pages[idx];
                 transformImage(p.dataUrl, function (ctx, w, h) {
-                    ctx.drawImage(sigImg, w * xp - dw / 2, h * yp - dh / 2, dw, dh);
+                    var dw = box.wNorm * w;
+                    var dh = dw / asp;
+                    ctx.drawImage(sigImg, box.cx * w - dw / 2, box.cy * h - dh / 2, dw, dh);
                 }).then(function (url) {
-                    pages[idx] = { dataUrl: url, width: p.width, height: p.height, rotation: p.rotation || 0 };
+                    pages[idx] = Object.assign({}, p, { dataUrl: url, baseDataUrl: url, rasterDirty: true });
                     i++; updateProgress((i / targets.length) * 94, 'Firmando ' + i + '/' + targets.length + '...');
                     return yieldFrame();
                 }).then(next).catch(function () { i++; next(); });
@@ -2099,6 +4410,11 @@
     /* ── EDITAR 4: Filtros y Escaneo PRO (Vista previa en vivo + Escaneo nítido) ── */
     function applyFilterToPixels(ctx, w, h, type, brightness, contrast, threshold) {
         var imgData = ctx.getImageData(0, 0, w, h);
+        if (window.EEnigmaTurbo && window.EEnigmaTurbo.isReady() &&
+            window.EEnigmaTurbo.applyPageFilter(imgData.data, w, h, type, brightness, contrast, threshold)) {
+            ctx.putImageData(imgData, 0, 0);
+            return;
+        }
         var d = imgData.data, k, r, g, b, avg;
         var cFactor = (259 * (contrast + 255)) / (255 * (259 - contrast));
         var bOff = brightness * 2.55;
@@ -2761,6 +5077,9 @@
 
     /* ── Botón Atrás de Android ── */
     window.__EENIGMA_HANDLE_BACK__ = function () {
+        if (window.EEnigmaPrinter && window.EEnigmaPrinter.handleBack && window.EEnigmaPrinter.handleBack()) return true;
+        if (window.EEnigmaScanner && window.EEnigmaScanner.handleBack && window.EEnigmaScanner.handleBack()) return true;
+        if (window.EEnigmaArchitect && window.EEnigmaArchitect.handleBack && window.EEnigmaArchitect.handleBack()) return true;
         if (window.EEnigmaStudio && window.EEnigmaStudio.handleBack && window.EEnigmaStudio.handleBack()) return true;
         if (viewerModal.classList.contains('active')) { closeViewer(); return true; }
         if (toolModal.classList.contains('active')) { closeToolModal(); return true; }
@@ -2771,7 +5090,7 @@
         return false;
     };
 
-    /* ── Puente interno para EEnigma Studio ── */
+    /* ── Puente interno para Studio, Escáner Lens y Modo Arquitecto ── */
     window.__EENIGMA_STUDIO_CTX__ = {
         getPage: function (idx) { return pages[idx] || null; },
         getPageCount: function () { return pages.length; },
@@ -2780,9 +5099,175 @@
             pages[idx] = updated;
             saveState();
             refreshAllViews();
+            if (viewerModal.classList.contains('active') && viewerCurrentIndex === idx) {
+                viewerImage.src = pages[idx].dataUrl;
+            }
         },
         toast: showToast,
         vibrate: vibrate
+    };
+
+    var ocrPending = {};
+    var ocrSeq = 1;
+    window.__EENIGMA_ON_OCR_RESULT__ = function (reqId, payload) {
+        var cb = ocrPending[reqId];
+        if (!cb) return;
+        delete ocrPending[reqId];
+        if (payload && payload.ok) cb.resolve({ blocks: payload.blocks || [], fullText: payload.fullText || '' });
+        else cb.reject(new Error((payload && payload.error) || 'Error ejecutando OCR'));
+    };
+
+    function runNativeOcr(dataUrl) {
+        return new Promise(function (resolve, reject) {
+            if (!window.EEnigmaBridge || typeof window.EEnigmaBridge.runOcrBase64 !== 'function') {
+                reject(new Error('El OCR nativo requiere la app Android de EEnigmaPDF'));
+                return;
+            }
+            var reqId = 'ocr_' + (ocrSeq++);
+            ocrPending[reqId] = { resolve: resolve, reject: reject };
+            setTimeout(function () {
+                if (ocrPending[reqId]) {
+                    delete ocrPending[reqId];
+                    reject(new Error('Tiempo de espera agotado en OCR'));
+                }
+            }, 25000);
+            window.EEnigmaBridge.runOcrBase64(dataUrl, reqId);
+        });
+    }
+
+    window.__EENIGMA_APP_API__ = {
+        getPage: function (idx) { return pages[idx] || null; },
+        getAllPages: function () { return pages.slice(); },
+        getFilename: function () { return sourceFilename; },
+        getPageCount: function () { return pages.length; },
+        getSelectedIndexes: getSelectedIndexes,
+        runOcr: runNativeOcr,
+        updatePage: function (idx, updated) {
+            if (!pages[idx]) return;
+            pages[idx] = updated;
+            saveState();
+            refreshAllViews();
+            if (viewerModal.classList.contains('active') && viewerCurrentIndex === idx) {
+                viewerImage.src = pages[idx].dataUrl;
+            }
+        },
+        appendScannedPages: function (scannedList) {
+            if (!scannedList || !scannedList.length) return;
+            if (pages.length === 0) sourceFilename = 'Escaneo_EEnigmaPDF';
+            pages = pages.concat(scannedList);
+            saveState();
+            refreshAllViews();
+            updateStatus('✅ +' + scannedList.length + ' hoja(s) escaneada(s) · Total: ' + pages.length);
+            showToast('Escaneo añadido (+' + scannedList.length + ' pág.)', 'success');
+            playSound('success');
+        },
+        toast: showToast,
+        vibrate: vibrate
+    };
+
+    /* ── Fase 1: Recepción de PDFs e Imágenes compartidos desde Android ── */
+    function loadIncomingBatch(items, mode) {
+        if (!items || !items.length || !libsReady()) return;
+        showProgress('Importando archivo compartido...');
+        var collected = [], idx = 0;
+
+        function nextItem() {
+            if (idx >= items.length) {
+                if (collected.length === 0) {
+                    hideProgress();
+                    showError('No se pudo importar ningún archivo válido.');
+                    return;
+                }
+                if (mode === 'replace') {
+                    sourceFilename = stripExt(items[0].name || 'Documento_compartido');
+                    pages = collected;
+                    selectedPages = {}; history = []; historyIndex = -1; currentPageVisible = 0;
+                } else {
+                    if (pages.length === 0) sourceFilename = stripExt(items[0].name || 'Documento_compartido');
+                    pages = pages.concat(collected);
+                }
+                saveState();
+                refreshAllViews();
+                updateProgress(100, '¡Completado!');
+                setTimeout(function () {
+                    hideProgress();
+                    updateStatus('✅ ' + sourceFilename + ' · ' + pages.length + ' págs.');
+                    showToast('Importado en espacio de trabajo (+' + collected.length + ' págs.)', 'success');
+                    playSound('success');
+                }, 220);
+                return;
+            }
+
+            var item = items[idx];
+            var isPdf = (item.mime && item.mime.indexOf('pdf') >= 0) || /\.pdf$/i.test(item.name || '');
+            fetch(item.url).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return isPdf ? r.arrayBuffer() : r.blob();
+            }).then(function (data) {
+                if (isPdf) {
+                    var incId = null;
+                    if (item.url && item.url.indexOf('/incoming/') >= 0) {
+                        incId = item.url.split('/incoming/')[1].split('?')[0];
+                    }
+                    return readPdfBuffer(data, item.name || 'compartido.pdf', 'Cargando', function (d, t, l) {
+                        updateProgress(10 + (d / t) * 84, l + ' pág. ' + d + '/' + t + '...');
+                    }, incId).then(function (loaded) {
+                        collected = collected.concat(loaded);
+                    });
+                }
+                return new Promise(function (res, rej) {
+                    var fr = new FileReader();
+                    fr.onload = function (ev) {
+                        loadImage(ev.target.result).then(function (im) {
+                            var c = document.createElement('canvas');
+                            var sc = Math.min(1, 1900 / Math.max(im.naturalWidth, im.naturalHeight));
+                            c.width = Math.max(1, Math.round(im.naturalWidth * sc));
+                            c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+                            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                            var u = c.toDataURL('image/jpeg', 0.92);
+                            collected.push({ dataUrl: u, baseDataUrl: u, width: c.width, height: c.height, rotation: 0, layers: [], textBlocks: [], annotations: [] });
+                            res();
+                        }).catch(rej);
+                    };
+                    fr.onerror = rej;
+                    fr.readAsDataURL(data);
+                });
+            }).then(function () {
+                idx++;
+                nextItem();
+            }).catch(function (err) {
+                console.error('[Incoming]', err);
+                showToast('Error al abrir: ' + (item.name || 'archivo'), 'error');
+                idx++;
+                nextItem();
+            });
+        }
+        nextItem();
+    }
+
+    window.__EENIGMA_ON_INCOMING_FILES__ = function (items) {
+        if (!items || !items.length) return;
+        if (pages.length === 0) {
+            loadIncomingBatch(items, 'replace');
+            return;
+        }
+        var label = items.length === 1 ? (items[0].name || 'Archivo compartido') : (items.length + ' archivos compartidos');
+        var icoDoc = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+        var icoAppend = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>';
+        var icoReplace = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        openToolModal(
+            '📨 Archivo recibido',
+            '<div class="tm-file-pill">' +
+                '<span class="tm-file-pill-ico" aria-hidden="true">' + icoDoc + '</span>' +
+                '<span class="tm-file-pill-name">' + escapeHtml(label) + '</span>' +
+            '</div>' +
+            '<p class="tm-file-desc">Ya tienes un documento abierto en el espacio de trabajo. ¿Qué deseas hacer con este archivo?</p>',
+            [
+                { label: 'Cancelar', class: 'btn-secondary', action: 'cancel', handler: closeToolModal },
+                { label: 'Anexar al actual', icon: icoAppend, class: 'btn-teal', action: 'append', handler: function () { closeToolModal(); loadIncomingBatch(items, 'append'); } },
+                { label: 'Abrir como nuevo', icon: icoReplace, class: 'btn-primary', action: 'replace', handler: function () { closeToolModal(); loadIncomingBatch(items, 'replace'); } }
+            ]
+        );
     };
 
     function bindMenu(btn, fn) { if (btn) btn.addEventListener('click', function () { closeAllMenus(); fn(); }); }
@@ -2795,27 +5280,81 @@
             bindEmptyButtons();
             libsReady();
 
+            var tipsEggCount = 0;
+            var tipsEggLastAt = 0;
             if (infoBannerToggle) infoBannerToggle.addEventListener('click', function () {
                 var open = infoBanner.classList.toggle('open');
                 infoBannerToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
                 try { localStorage.setItem('eenigmapdf-tips-open', open ? '1' : '0'); } catch (e) {}
                 vibrate(12);
+
+                if (!canTriggerEgg(5)) { tipsEggCount = 0; return; }
+                var nowT = Date.now();
+                if (nowT - tipsEggLastAt > 4500) tipsEggCount = 0;
+                tipsEggLastAt = nowT;
+                tipsEggCount++;
+
+                if (tipsEggCount === 6) {
+                    playSound('swatch');
+                    showToast('¿Buscas algún consejo secreto por aquí...?', 'info');
+                } else if (tipsEggCount === 7) {
+                    playSound('swatch');
+                    showToast('Mmm... parece que te divierte abrir y cerrar esto.', 'info');
+                } else if (tipsEggCount === 8) {
+                    playSound('swatch');
+                    vibrate(18);
+                    showToast('¿De verdad crees que escondí algo aquí adentro?', 'info');
+                } else if (tipsEggCount === 9) {
+                    playSound('select');
+                    vibrate([16, 30, 22]);
+                    if (infoBanner) {
+                        infoBanner.classList.remove('phoenix-charge-pulse');
+                        void infoBanner.offsetWidth;
+                        infoBanner.classList.add('phoenix-charge-pulse');
+                    }
+                    showToast('¡Un toque más y despertarás al Fénix!', 'info');
+                } else if (tipsEggCount >= 10) {
+                    tipsEggCount = 0;
+                    if (infoBanner) infoBanner.classList.remove('phoenix-charge-pulse');
+                    openPhoenixAwakeningEasterEgg();
+                }
             });
 
             /* Archivo */
             bindMenu(btnLoadPdf, function () { pdfInput.click(); vibrate(16); });
             bindMenu(btnAppendPdf, function () { appendInput.click(); vibrate(16); });
+            bindMenu(btnScanDoc, function () { if (window.EEnigmaScanner) window.EEnigmaScanner.open(); vibrate(16); });
             bindMenu(btnImagesPdf, function () { imagesInput.click(); vibrate(16); });
             bindMenu(btnBlankPage, openBlankPageTool);
             bindMenu(btnDocInfo, openDocInfoTool);
             bindMenu(btnPdfToImages, openExportImagesTool);
             bindMenu(saveBtn, openSaveOptions);
+            bindMenu(printBtn, function () {
+                if (window.EEnigmaPrinter) window.EEnigmaPrinter.open(currentPageVisible || 0);
+            });
+            if (headerPrintBtn) headerPrintBtn.addEventListener('click', function () {
+                if (window.EEnigmaPrinter) window.EEnigmaPrinter.open(currentPageVisible || 0);
+            });
             bindMenu(shareBtn, shareQuickPdf);
             bindMenu(clearBtn, clearAll);
 
             /* Editar */
             bindMenu(undoBtn, undo);
             bindMenu(redoBtn, redo);
+            if (quickUndoBtn) quickUndoBtn.addEventListener('click', undo);
+            if (quickRedoBtn) quickRedoBtn.addEventListener('click', redo);
+            bindMenu(toolStudio, function () {
+                if (pages.length === 0) { showError('Carga un PDF primero'); return; }
+                var sel = getSelectedIndexes();
+                var target = sel.length > 0 ? sel[0] : Math.max(0, Math.min(pages.length - 1, currentPageVisible || 0));
+                if (window.EEnigmaStudio) window.EEnigmaStudio.open(target, { mode: 'select' });
+            });
+            bindMenu(toolArchitect, function () {
+                if (pages.length === 0) { showError('Carga un PDF primero'); return; }
+                var sel = getSelectedIndexes();
+                var target = sel.length > 0 ? sel[0] : Math.max(0, Math.min(pages.length - 1, currentPageVisible || 0));
+                if (window.EEnigmaArchitect) window.EEnigmaArchitect.open(target, { onlySelected: sel.length > 0 });
+            });
             bindMenu(toolWatermark, openWatermarkTool);
             bindMenu(toolPageNumbers, openPageNumbersTool);
             bindMenu(toolSignature, openSignatureTool);
@@ -2834,11 +5373,24 @@
             bindMenu(toolMetadata, openMetadataTool);
 
             /* Barra principal */
+            bindForensicEasterEgg();
+            bindCreatorVaultEasterEgg();
+            bindSixthEnigmaEasterEgg();
+            bindCreatorAccessBox();
             sideBtnFile.addEventListener('click', function () { toggleMenu('menuFile'); });
             sideBtnEdit.addEventListener('click', function () { toggleMenu('menuEdit'); });
             sideBtnDoc.addEventListener('click', function () { toggleMenu('menuDoc'); });
             sideBtnCoffee.addEventListener('click', toggleDonationPanel);
-            donationClose.addEventListener('click', closeDonationPanel);
+            if (donationClose) {
+                donationClose.addEventListener('click', triggerDonationEasterEgg);
+            }
+            if (donationPanel) {
+                donationPanel.addEventListener('click', function (e) {
+                    if (e.target && e.target.closest && e.target.closest('#donationClose')) {
+                        triggerDonationEasterEgg(e);
+                    }
+                }, true);
+            }
             sideBtnNav.addEventListener('click', function () {
                 if (navPanel.classList.contains('open')) closeNavPanel(); else openNavPanel();
             });
@@ -2884,6 +5436,15 @@
             viewerPrevBtn.addEventListener('click', viewerPrev);
             viewerNextBtn.addEventListener('click', viewerNext);
             viewerRotateBtn.addEventListener('click', viewerRotate);
+            if (viewerPrintBtn) viewerPrintBtn.addEventListener('click', function () {
+                if (window.EEnigmaPrinter) window.EEnigmaPrinter.open(viewerCurrentIndex);
+            });
+            if (viewerArchitectBtn) viewerArchitectBtn.addEventListener('click', function () {
+                var sel = getSelectedIndexes();
+                if (window.EEnigmaArchitect) {
+                    window.EEnigmaArchitect.open(viewerCurrentIndex, { onlySelected: sel.length > 0 && sel.indexOf(viewerCurrentIndex) >= 0 });
+                }
+            });
             if (viewerStudioBtn) viewerStudioBtn.addEventListener('click', function () {
                 if (window.EEnigmaStudio) window.EEnigmaStudio.open(viewerCurrentIndex, { mode: 'select' });
             });
@@ -2917,6 +5478,19 @@
 
             updateButtons();
             updateStatus('✅ EEnigmaPDF listo · 100% local');
+            // Auto-guardar sesión si el usuario cambia de app o la pantalla se apaga
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'hidden') window.__EENIGMA_FLUSH_SESSION__();
+            });
+            window.addEventListener('pagehide', function () {
+                window.__EENIGMA_FLUSH_SESSION__();
+            });
+            // Restaurar trabajo anterior guardado automáticamente y luego atender archivos compartidos
+            restoreSessionFromDb().then(function () {
+                if (window.EEnigmaBridge && typeof window.EEnigmaBridge.consumePendingIncoming === 'function') {
+                    setTimeout(function () { window.EEnigmaBridge.consumePendingIncoming(); }, 180);
+                }
+            });
             console.log('[EEnigmaPDF] inicializado correctamente.');
         } catch (err) {
             showBannerError('Error al inicializar: ' + err.message);

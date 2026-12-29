@@ -2,7 +2,38 @@
 (function () {
     'use strict';
 
-    var SWATCHES = ['#0f172a', '#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#ffffff'];
+    var SWATCHES = [
+        '#0f172a', '#334155', '#64748b', '#ffffff',
+        '#1d4ed8', '#0284c7', '#0d9488', '#16a34a',
+        '#65a30d', '#f59e0b', '#ea580c', '#dc2626',
+        '#be123c', '#db2777', '#9333ea', '#7c3aed',
+        '#78350f', '#000000'
+    ];
+
+    var HIGHLIGHT_SWATCHES = [
+        '#fef08a', '#bef264', '#67e8f9', '#f9a8d4',
+        '#fdba74', '#d8b4fe', '#fca5a5', '#cbd5e1',
+        '#fde047', '#4ade80', '#38bdf8', '#fb7185'
+    ];
+
+    var PEN_TIPS = [
+        { id: 'boligrafo',   label: 'Bolígrafo',  width: 4,  opacity: 1.0 },
+        { id: 'estilografo', label: 'Caligrafía', width: 7,  opacity: 1.0 },
+        { id: 'plumon',      label: 'Plumón',     width: 14, opacity: 0.90 },
+        { id: 'lapiz',       label: 'Lápiz',      width: 5,  opacity: 0.72 }
+    ];
+
+    var BRUSH_TIPS = [
+        { id: 'marcatextos',      label: 'Marcatextos', width: 28, opacity: 0.42 },
+        { id: 'resaltador_suave', label: 'Pincel suave', width: 32, opacity: 0.34 },
+        { id: 'subrayador_recto', label: 'Subrayar recto', width: 24, opacity: 0.44 }
+    ];
+
+    var DASH_STYLES = [
+        { id: 'solid',  label: '─── Sólida' },
+        { id: 'dashed', label: '- - Guiones' },
+        { id: 'dotted', label: '··· Puntos' }
+    ];
 
     var el = function (id) { return document.getElementById(id); };
 
@@ -25,6 +56,11 @@
         filled: false,
         strokeWidth: 5,
         opacity: 1,
+        penTip: 'boligrafo',
+        brushTip: 'marcatextos',
+        dashStyle: 'solid',
+        doubleArrow: false,
+        roundedRect: false,
         undoStack: [],
         redoStack: [],
         textFont: 'sans-serif',
@@ -310,6 +346,45 @@
         return { x: lx - pad2, y: ty - pad2, w: Math.abs(x2 - x1) + pad2 * 2, h: Math.abs(y2 - y1) + pad2 * 2 };
     }
 
+    function applyDashStyle(c, style, sw) {
+        var w = Math.max(2, sw || 4);
+        if (style === 'dashed') c.setLineDash([w * 3.2, w * 2.1]);
+        else if (style === 'dotted') c.setLineDash([Math.max(1.5, w * 0.6), w * 1.9]);
+        else c.setLineDash([]);
+    }
+
+    function strokeSmoothPath(c, pts) {
+        c.beginPath();
+        c.moveTo(pts[0].x, pts[0].y);
+        if (pts.length === 1) {
+            c.lineTo(pts[0].x + 0.5, pts[0].y + 0.5);
+        } else if (pts.length === 2) {
+            c.lineTo(pts[1].x, pts[1].y);
+        } else {
+            for (var i = 1; i < pts.length - 1; i++) {
+                var midX = (pts[i].x + pts[i + 1].x) * 0.5;
+                var midY = (pts[i].y + pts[i + 1].y) * 0.5;
+                c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+            }
+            var last = pts[pts.length - 1];
+            c.lineTo(last.x, last.y);
+        }
+        c.stroke();
+    }
+
+    function drawArrowHead(c, x, y, ang, head, col) {
+        c.save();
+        c.setLineDash([]);
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x - head * Math.cos(ang - Math.PI / 6), y - head * Math.sin(ang - Math.PI / 6));
+        c.lineTo(x - head * Math.cos(ang + Math.PI / 6), y - head * Math.sin(ang + Math.PI / 6));
+        c.closePath();
+        c.fillStyle = col;
+        c.fill();
+        c.restore();
+    }
+
     function drawLayer(c, ly) {
         if (ly.hidden) return;
         c.save();
@@ -339,39 +414,97 @@
         } else if (ly.type === 'path') {
             var pts = ly.points || [];
             if (pts.length > 0) {
-                c.beginPath();
-                c.moveTo(pts[0].x, pts[0].y);
-                for (var i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
-                if (pts.length === 1) c.lineTo(pts[0].x + 0.5, pts[0].y + 0.5);
-                c.stroke();
+                var tip = ly.tipStyle || (ly.isBrush ? 'marcatextos' : 'boligrafo');
+                if (tip === 'marcatextos' || tip === 'subrayador_recto') {
+                    c.globalCompositeOperation = 'multiply';
+                    c.lineCap = 'butt';
+                    c.lineJoin = 'bevel';
+                    strokeSmoothPath(c, pts);
+                } else if (tip === 'resaltador_suave') {
+                    c.globalCompositeOperation = 'multiply';
+                    c.lineCap = 'round';
+                    c.shadowColor = ly.color || '#fde047';
+                    c.shadowBlur = Math.max(4, (ly.strokeWidth || 20) * 0.35);
+                    strokeSmoothPath(c, pts);
+                } else if (tip === 'estilografo') {
+                    // Estilógrafo caligráfico: grosor variable según ángulo del trazo (~35°)
+                    var baseW = ly.strokeWidth || 6;
+                    c.lineCap = 'round';
+                    if (pts.length === 1) {
+                        c.beginPath(); c.arc(pts[0].x, pts[0].y, baseW * 0.5, 0, Math.PI * 2); c.fillStyle = ly.color; c.fill();
+                    } else {
+                        for (var ci = 1; ci < pts.length; ci++) {
+                            var pA = pts[ci - 1], pB = pts[ci];
+                            var segAng = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+                            var nibFactor = 0.42 + 0.88 * Math.abs(Math.sin(segAng - 0.6));
+                            c.lineWidth = Math.max(1.4, baseW * nibFactor);
+                            c.beginPath();
+                            c.moveTo(pA.x, pA.y);
+                            c.lineTo(pB.x, pB.y);
+                            c.stroke();
+                        }
+                    }
+                } else if (tip === 'lapiz') {
+                    // Lápiz grafito: doble pasada fina ligeramente desplazada para textura orgánica
+                    var pw = ly.strokeWidth || 4;
+                    c.lineWidth = pw;
+                    strokeSmoothPath(c, pts);
+                    c.globalAlpha = (ly.opacity !== undefined ? ly.opacity : 0.72) * 0.42;
+                    c.lineWidth = Math.max(1, pw * 0.55);
+                    c.setLineDash([pw * 0.8, pw * 0.6]);
+                    c.translate(0.9, 0.9);
+                    strokeSmoothPath(c, pts);
+                } else {
+                    // Bolígrafo y Plumón con curvas cuadráticas suaves
+                    strokeSmoothPath(c, pts);
+                }
             }
         } else if (ly.type === 'line') {
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
             c.beginPath(); c.moveTo(ly.x1, ly.y1); c.lineTo(ly.x2, ly.y2); c.stroke();
         } else if (ly.type === 'arrow') {
             var ang = Math.atan2(ly.y2 - ly.y1, ly.x2 - ly.x1);
             var head = Math.max(14, (ly.strokeWidth || 4) * 3.8);
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
             c.beginPath(); c.moveTo(ly.x1, ly.y1); c.lineTo(ly.x2, ly.y2); c.stroke();
-            c.beginPath();
-            c.moveTo(ly.x2, ly.y2);
-            c.lineTo(ly.x2 - head * Math.cos(ang - Math.PI / 6), ly.y2 - head * Math.sin(ang - Math.PI / 6));
-            c.lineTo(ly.x2 - head * Math.cos(ang + Math.PI / 6), ly.y2 - head * Math.sin(ang + Math.PI / 6));
-            c.closePath();
-            c.fillStyle = ly.color || '#dc2626';
-            c.fill();
+            drawArrowHead(c, ly.x2, ly.y2, ang, head, ly.color || '#dc2626');
+            if (ly.doubleArrow) {
+                drawArrowHead(c, ly.x1, ly.y1, ang + Math.PI, head, ly.color || '#dc2626');
+            }
         } else if (ly.type === 'rect') {
             var rx2 = Math.min(ly.x1, ly.x2), ry2 = Math.min(ly.y1, ly.y2);
             var rw = Math.abs(ly.x2 - ly.x1), rh = Math.abs(ly.y2 - ly.y1);
-            if (ly.filled) c.fillRect(rx2, ry2, rw, rh);
-            c.strokeRect(rx2, ry2, rw, rh);
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
+            if (ly.rounded) {
+                var rRad = Math.min(22, rw * 0.2, rh * 0.2);
+                c.beginPath();
+                c.moveTo(rx2 + rRad, ry2);
+                c.lineTo(rx2 + rw - rRad, ry2);
+                c.quadraticCurveTo(rx2 + rw, ry2, rx2 + rw, ry2 + rRad);
+                c.lineTo(rx2 + rw, ry2 + rh - rRad);
+                c.quadraticCurveTo(rx2 + rw, ry2 + rh, rx2 + rw - rRad, ry2 + rh);
+                c.lineTo(rx2 + rRad, ry2 + rh);
+                c.quadraticCurveTo(rx2, ry2 + rh, rx2, ry2 + rh - rRad);
+                c.lineTo(rx2, ry2 + rRad);
+                c.quadraticCurveTo(rx2, ry2, rx2 + rRad, ry2);
+                c.closePath();
+                if (ly.filled) c.fill();
+                c.stroke();
+            } else {
+                if (ly.filled) c.fillRect(rx2, ry2, rw, rh);
+                c.strokeRect(rx2, ry2, rw, rh);
+            }
         } else if (ly.type === 'ellipse') {
             var cx = (ly.x1 + ly.x2) / 2, cy = (ly.y1 + ly.y2) / 2;
             var erx = Math.abs(ly.x2 - ly.x1) / 2, ery = Math.abs(ly.y2 - ly.y1) / 2;
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
             c.beginPath(); c.ellipse(cx, cy, Math.max(1, erx), Math.max(1, ery), 0, 0, Math.PI * 2);
             if (ly.filled) c.fill();
             c.stroke();
         } else if (ly.type === 'triangle') {
             var tx1 = Math.min(ly.x1, ly.x2), ty1 = Math.min(ly.y1, ly.y2);
             var tx2 = Math.max(ly.x1, ly.x2), ty2 = Math.max(ly.y1, ly.y2);
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
             c.beginPath();
             c.moveTo((tx1 + tx2) / 2, ty1); c.lineTo(tx2, ty2); c.lineTo(tx1, ty2); c.closePath();
             if (ly.filled) c.fill();
@@ -380,6 +513,7 @@
             var dx = (ly.x1 + ly.x2) / 2, dy = (ly.y1 + ly.y2) / 2;
             var dtx = Math.min(ly.x1, ly.x2), dty = Math.min(ly.y1, ly.y2);
             var dbx = Math.max(ly.x1, ly.x2), dby = Math.max(ly.y1, ly.y2);
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
             c.beginPath();
             c.moveTo(dx, dty); c.lineTo(dbx, dy); c.lineTo(dx, dby); c.lineTo(dtx, dy); c.closePath();
             if (ly.filled) c.fill();
@@ -388,6 +522,7 @@
             var scx = (ly.x1 + ly.x2) / 2, scy = (ly.y1 + ly.y2) / 2;
             var outer = Math.max(8, Math.min(Math.abs(ly.x2 - ly.x1), Math.abs(ly.y2 - ly.y1)) / 2);
             var inner = outer * 0.45;
+            applyDashStyle(c, ly.dashStyle, ly.strokeWidth);
             c.beginPath();
             for (var s = 0; s < 10; s++) {
                 var rr = s % 2 === 0 ? outer : inner;
@@ -402,6 +537,15 @@
         c.restore();
     }
 
+    function getCornerHandles(b) {
+        return [
+            { id: 'nw', x: b.x,       y: b.y },
+            { id: 'ne', x: b.x + b.w, y: b.y },
+            { id: 'sw', x: b.x,       y: b.y + b.h },
+            { id: 'se', x: b.x + b.w, y: b.y + b.h }
+        ];
+    }
+
     function renderCanvas(includeSelection) {
         if (!state.baseImg) return;
         ctx.clearRect(0, 0, state.w, state.h);
@@ -412,19 +556,34 @@
             var sel = findLayer(state.selectedId);
             if (sel && !sel.hidden) {
                 var b = layerBounds(sel);
+                var invZoom = 1 / Math.sqrt(Math.max(1, view.scale));
                 ctx.save();
-                ctx.strokeStyle = sel.locked ? '#f59e0b' : '#3b82f6';
-                ctx.lineWidth = Math.max(2, state.w / 320);
-                ctx.setLineDash([8, 6]);
+                ctx.strokeStyle = sel.locked ? '#94a3b8' : '#f59e0b';
+                ctx.lineWidth = Math.max(1.8, (state.w / 340) * invZoom);
+                ctx.setLineDash([8 * invZoom, 5 * invZoom]);
                 ctx.strokeRect(b.x, b.y, b.w, b.h);
                 ctx.setLineDash([]);
-                if (!sel.locked && sel.type !== 'path') {
-                    var hs = Math.max(14, state.w / 55);
-                    ctx.fillStyle = '#3b82f6';
-                    ctx.fillRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
-                    ctx.strokeStyle = '#fff';
-                    ctx.lineWidth = 2;
-                    ctx.strokeRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
+                if (!sel.locked) {
+                    var hr = Math.max(7, Math.min(16, (state.w / 62) * invZoom));
+                    var handles = getCornerHandles(b);
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+                    ctx.shadowBlur = 4 * invZoom;
+                    for (var hi = 0; hi < handles.length; hi++) {
+                        var hpt = handles[hi];
+                        ctx.beginPath();
+                        ctx.arc(hpt.x, hpt.y, hr, 0, Math.PI * 2);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fill();
+                        ctx.lineWidth = Math.max(2, 2.8 * invZoom);
+                        ctx.strokeStyle = '#f59e0b';
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.arc(hpt.x, hpt.y, hr * 0.34, 0, Math.PI * 2);
+                        ctx.fillStyle = '#0d0f14';
+                        ctx.fill();
+                    }
+                    ctx.shadowBlur = 0;
                 }
                 ctx.restore();
             }
@@ -445,8 +604,14 @@
 
     function layerLabel(ly) {
         if (ly.type === 'text') return 'T  ' + String(ly.text || '').replace(/\n/g, ' ').slice(0, 18);
-        if (ly.type === 'path') return (ly.isBrush ? '🖌 Pincel' : '🖊 Pluma');
-        var map = { line: '╱ Línea', arrow: '➜ Flecha', rect: '▭ Rectángulo', ellipse: '◯ Óvalo', triangle: '△ Triángulo', diamond: '◇ Rombo', star: '☆ Estrella' };
+        if (ly.type === 'path') {
+            var tipNames = {
+                boligrafo: 'Bolígrafo', estilografo: 'Caligrafía', plumon: 'Plumón', lapiz: 'Lápiz',
+                marcatextos: 'Marcatextos', resaltador_suave: 'Pincel suave', subrayador_recto: 'Subrayado'
+            };
+            return tipNames[ly.tipStyle] || (ly.isBrush ? 'Marcatextos' : 'Pluma');
+        }
+        var map = { line: 'Línea', arrow: 'Flecha', rect: 'Rectángulo', ellipse: 'Óvalo', triangle: 'Triángulo', diamond: 'Rombo', star: 'Estrella' };
         return map[ly.type] || 'Capa';
     }
 
@@ -512,18 +677,49 @@
         layersList.appendChild(baseRow);
     }
 
+    var TOOL_HINTS = {
+        select:   ['↖ Mover y editar objetos', 'Toca cualquier elemento agregado en Studio para moverlo o redimensionarlo con los tiradores. Haz doble toque sobre un texto para editar su contenido. Pellizca con dos dedos para acercar o alejar.'],
+        text:     ['T Insertar texto profesional', 'Pulsa "+ Nuevo texto" en la barra superior o toca directamente el punto de la página donde quieres escribir. Puedes elegir tipografía, color, negrita, cursiva y fondo resaltado.'],
+        pen:      ['🖊 Pluma de tinta fluida', 'Desliza un dedo sobre la página para escribir o firmar con trazo fino y suave. Usa la barra superior para cambiar el color, grosor y opacidad.'],
+        brush:    ['🖌 Pincel / Resaltador', 'Ideal para subrayar o resaltar párrafos importantes con trazo grueso y semitransparente. Ajusta color y grosor arriba.'],
+        line:     ['╱ Línea recta', 'Arrastra desde el punto inicial hasta el final para dibujar una línea recta precisa.'],
+        arrow:    ['➜ Flecha indicadora', 'Arrastra sobre la página para trazar una flecha que señale datos, firmas o correcciones.'],
+        rect:     ['▭ Rectángulo / Marco', 'Arrastra para crear un recuadro o marco. Activa "Relleno" arriba si quieres cubrir o destacar una zona.'],
+        ellipse:  ['◯ Óvalo / Círculo', 'Arrastra para encerrar fechas, números o logos con un círculo u óvalo.'],
+        triangle: ['△ Triángulo', 'Arrastra sobre la hoja para insertar un triángulo vectorial redimensionable.'],
+        diamond:  ['◇ Rombo', 'Arrastra para dibujar un rombo en diagramas o señalizaciones.'],
+        star:     ['☆ Estrella', 'Arrastra para colocar una estrella de destacado sobre cualquier parte del documento.'],
+        scan:     ['🔍 Texto IA (Copia con OCR local)', 'Detecta texto incrustado del PDF o lee automáticamente texto de hojas escaneadas/fotos usando OCR 100% local. Toca los bloques azules para elegir párrafos y pulsa "Copiar".'],
+        erase:    ['🧹 Borrador de capas', 'Toca cualquier dibujo, figura o texto agregado en Studio para eliminarlo al instante sin dañar el documento base.']
+    };
+
+    function updateStudioHint(toolName) {
+        var bar = el('studioHintBar');
+        var det = el('studioHintDetails');
+        var pair = TOOL_HINTS[toolName] || TOOL_HINTS.select;
+        if (bar) bar.textContent = pair[0];
+        if (det) det.textContent = pair[1];
+    }
+
     function renderPropsBar() {
+        updateStudioHint(state.tool);
         if (!propsBar) return;
+        propsBar.classList.remove('sp-pro-mode');
         propsBar.innerHTML = '';
         var sel = state.selectedId ? findLayer(state.selectedId) : null;
 
         if (state.tool === 'scan') {
             var hint = document.createElement('span');
             hint.className = 'sp-label';
-            hint.textContent = state.scanBlocks.length > 0
-                ? 'Toca los bloques azules para seleccionar y copiar texto'
-                : 'Esta página es una imagen sin capa de texto incrustada';
+            hint.textContent = state.ocrBusy
+                ? '⏳ Analizando texto con OCR local...'
+                : (state.scanBlocks.length > 0
+                    ? state.scanBlocks.length + ' bloques listos · toca para elegir'
+                    : 'Sin texto incrustado · usa OCR local');
             propsBar.appendChild(hint);
+            var ocrBtn = makeChip(state.ocrBusy ? '⏳ Leyendo...' : '🔍 Detectar OCR', true, function () { runStudioOcr(true); });
+            if (state.ocrBusy) ocrBtn.disabled = true;
+            propsBar.appendChild(ocrBtn);
             return;
         }
 
@@ -666,46 +862,147 @@
             return;
         }
 
-        /* Propiedades de dibujo / figuras */
-        SWATCHES.forEach(function (hex) {
+        /* Propiedades avanzadas de Pluma, Marcatextos, Líneas y Figuras (2 filas limpias Pro) */
+        propsBar.classList.add('sp-pro-mode');
+        var row1 = document.createElement('div'); row1.className = 'sp-row';
+        var row2 = document.createElement('div'); row2.className = 'sp-row';
+
+        // 1) Indicador de punta EN VIVO (muestra color + diámetro + opacidad reales)
+        var previewWrap = document.createElement('div');
+        previewWrap.className = 'sp-tip-preview';
+        previewWrap.title = 'Vista previa de punta';
+        var previewDot = document.createElement('span');
+        previewDot.className = 'sp-tip-dot';
+        function syncTipDot() {
+            var d = Math.max(4, Math.min(24, state.strokeWidth * (state.tool === 'brush' ? 0.45 : 0.9)));
+            previewDot.style.width = d + 'px';
+            previewDot.style.height = (state.tool === 'brush' && state.brushTip !== 'resaltador_suave') ? Math.max(6, d * 0.48) + 'px' : d + 'px';
+            previewDot.style.borderRadius = (state.tool === 'brush' && state.brushTip !== 'resaltador_suave') ? '3px' : '50%';
+            previewDot.style.background = state.strokeColor;
+            previewDot.style.opacity = String(state.opacity);
+        }
+        syncTipDot();
+        previewWrap.appendChild(previewDot);
+        row1.appendChild(previewWrap);
+
+        // 2) Selector de Puntas (Pluma o Marcatextos) o Estilos de Trazo (Líneas/Figuras)
+        if (state.tool === 'pen') {
+            PEN_TIPS.forEach(function (tip) {
+                row1.appendChild(makeChip(tip.label, state.penTip === tip.id, function () {
+                    state.penTip = tip.id;
+                    state.strokeWidth = tip.width;
+                    state.opacity = tip.opacity;
+                    renderPropsBar();
+                }));
+            });
+        } else if (state.tool === 'brush') {
+            BRUSH_TIPS.forEach(function (tip) {
+                row1.appendChild(makeChip(tip.label, state.brushTip === tip.id, function () {
+                    state.brushTip = tip.id;
+                    state.strokeWidth = tip.width;
+                    state.opacity = tip.opacity;
+                    renderPropsBar();
+                }));
+            });
+        } else {
+            DASH_STYLES.forEach(function (ds) {
+                row1.appendChild(makeChip(ds.label, state.dashStyle === ds.id, function () {
+                    state.dashStyle = ds.id;
+                    renderPropsBar();
+                }));
+            });
+            if (state.tool === 'arrow') {
+                row1.appendChild(makeChip(state.doubleArrow ? '↔ Doble' : '→ Simple', state.doubleArrow, function () {
+                    state.doubleArrow = !state.doubleArrow;
+                    renderPropsBar();
+                }));
+            }
+            if (state.tool === 'rect') {
+                row1.appendChild(makeChip(state.roundedRect ? '▢ Redond.' : '▭ Recto', state.roundedRect, function () {
+                    state.roundedRect = !state.roundedRect;
+                    renderPropsBar();
+                }));
+            }
+            if (['rect', 'ellipse', 'triangle', 'diamond', 'star'].indexOf(state.tool) >= 0) {
+                row1.appendChild(makeChip(state.filled ? '■ Relleno' : '□ Solo borde', state.filled, function () {
+                    state.filled = !state.filled;
+                    renderPropsBar();
+                }));
+                if (state.filled) {
+                    var fc = document.createElement('input');
+                    fc.type = 'color'; fc.className = 'sp-color'; fc.value = state.fillColor;
+                    fc.title = 'Color de relleno';
+                    fc.oninput = function () { state.fillColor = fc.value; };
+                    row1.appendChild(fc);
+                }
+            }
+        }
+
+        // 3) Presets de grosor + Slider Grosor con valor px + Slider Opacidad con valor %
+        var sep1 = document.createElement('span'); sep1.className = 'sp-sep'; row1.appendChild(sep1);
+
+        var sizePresets = state.tool === 'brush'
+            ? [{ l: 'S', v: 14 }, { l: 'M', v: 26 }, { l: 'L', v: 40 }, { l: 'XL', v: 58 }]
+            : [{ l: 'XS', v: 2 }, { l: 'S', v: 5 }, { l: 'M', v: 10 }, { l: 'L', v: 18 }];
+        sizePresets.forEach(function (sp) {
+            var b = makeChip(sp.l, state.strokeWidth === sp.v, function () {
+                state.strokeWidth = sp.v;
+                renderPropsBar();
+            });
+            b.classList.add('sp-size-preset');
+            row1.appendChild(b);
+        });
+
+        var wBadge = document.createElement('span'); wBadge.className = 'sp-num-badge'; wBadge.textContent = state.strokeWidth + 'px';
+        var wr = document.createElement('input'); wr.type = 'range'; wr.className = 'sp-range';
+        wr.min = state.tool === 'brush' ? '8' : '1';
+        wr.max = state.tool === 'brush' ? '72' : '36';
+        wr.value = String(state.strokeWidth);
+        wr.oninput = function () {
+            state.strokeWidth = parseInt(wr.value, 10) || 4;
+            wBadge.textContent = state.strokeWidth + 'px';
+            syncTipDot();
+        };
+        var wl = document.createElement('span'); wl.className = 'sp-label'; wl.textContent = 'Punta';
+        row1.appendChild(wl); row1.appendChild(wr); row1.appendChild(wBadge);
+
+        var sep2 = document.createElement('span'); sep2.className = 'sp-sep'; row1.appendChild(sep2);
+
+        var oBadge = document.createElement('span'); oBadge.className = 'sp-num-badge'; oBadge.textContent = Math.round(state.opacity * 100) + '%';
+        var or = document.createElement('input'); or.type = 'range'; or.className = 'sp-range';
+        or.min = '10'; or.max = '100'; or.value = String(Math.round(state.opacity * 100));
+        or.oninput = function () {
+            state.opacity = (parseInt(or.value, 10) || 100) / 100;
+            oBadge.textContent = Math.round(state.opacity * 100) + '%';
+            syncTipDot();
+        };
+        var ol = document.createElement('span'); ol.className = 'sp-label'; ol.textContent = 'Opac.';
+        row1.appendChild(ol); row1.appendChild(or); row1.appendChild(oBadge);
+
+        // 4) Fila 2: Paleta ampliada (18 tintas o 12 neón marcatextos) + selector RGB libre
+        var palette = state.tool === 'brush' ? HIGHLIGHT_SWATCHES : SWATCHES;
+        var palLbl = document.createElement('span');
+        palLbl.className = 'sp-label';
+        palLbl.textContent = state.tool === 'brush' ? 'Neón' : 'Tinta';
+        row2.appendChild(palLbl);
+
+        palette.forEach(function (hex) {
             var sw = document.createElement('button');
             sw.type = 'button';
             sw.className = 'sp-swatch' + (state.strokeColor.toLowerCase() === hex ? ' active' : '');
             sw.style.background = hex;
             sw.setAttribute('aria-label', 'Color ' + hex);
             sw.onclick = function () { state.strokeColor = hex; renderPropsBar(); };
-            propsBar.appendChild(sw);
+            row2.appendChild(sw);
         });
-        var cp = document.createElement('input'); cp.type = 'color'; cp.className = 'sp-color'; cp.value = state.strokeColor;
-        cp.oninput = function () { state.strokeColor = cp.value; };
-        propsBar.appendChild(cp);
+        var cp = document.createElement('input');
+        cp.type = 'color'; cp.className = 'sp-color'; cp.value = state.strokeColor;
+        cp.title = 'Elegir cualquier color personalizado';
+        cp.oninput = function () { state.strokeColor = cp.value; syncTipDot(); };
+        row2.appendChild(cp);
 
-        var sep = document.createElement('span'); sep.className = 'sp-sep'; propsBar.appendChild(sep);
-
-        var wl = document.createElement('span'); wl.className = 'sp-label'; wl.textContent = 'Grosor'; propsBar.appendChild(wl);
-        var wr = document.createElement('input'); wr.type = 'range'; wr.className = 'sp-range';
-        wr.min = state.tool === 'brush' ? '10' : '2';
-        wr.max = state.tool === 'brush' ? '64' : '30';
-        wr.value = String(state.strokeWidth);
-        wr.oninput = function () { state.strokeWidth = parseInt(wr.value, 10) || 4; };
-        propsBar.appendChild(wr);
-
-        var ol = document.createElement('span'); ol.className = 'sp-label'; ol.textContent = 'Opac.'; propsBar.appendChild(ol);
-        var or = document.createElement('input'); or.type = 'range'; or.className = 'sp-range';
-        or.min = '15'; or.max = '100'; or.value = String(Math.round(state.opacity * 100));
-        or.oninput = function () { state.opacity = (parseInt(or.value, 10) || 100) / 100; };
-        propsBar.appendChild(or);
-
-        if (['rect', 'ellipse', 'triangle', 'diamond', 'star'].indexOf(state.tool) >= 0) {
-            propsBar.appendChild(makeChip(state.filled ? '■ Relleno' : '□ Borde', state.filled, function () {
-                state.filled = !state.filled; renderPropsBar();
-            }));
-            if (state.filled) {
-                var fc = document.createElement('input'); fc.type = 'color'; fc.className = 'sp-color'; fc.value = state.fillColor;
-                fc.oninput = function () { state.fillColor = fc.value; };
-                propsBar.appendChild(fc);
-            }
-        }
+        propsBar.appendChild(row1);
+        propsBar.appendChild(row2);
     }
 
     function makeChip(label, active, fn) {
@@ -717,9 +1014,23 @@
 
     function setTool(tool) {
         state.tool = tool;
-        if (tool === 'brush') { state.strokeWidth = 26; state.opacity = 0.38; state.strokeColor = '#fde047'; }
-        else if (tool === 'pen') { state.strokeWidth = 4; state.opacity = 1; if (state.strokeColor === '#fde047') state.strokeColor = '#0f172a'; }
-        else if (tool !== 'select') { if (state.opacity < 0.5 && tool !== 'brush') state.opacity = 1; if (state.strokeWidth > 16) state.strokeWidth = 5; }
+        if (propsBar) propsBar.classList.remove('sp-pro-mode');
+        if (tool === 'brush') {
+            var bTip = BRUSH_TIPS.filter(function (x) { return x.id === state.brushTip; })[0] || BRUSH_TIPS[0];
+            state.strokeWidth = bTip.width;
+            state.opacity = bTip.opacity;
+            if (HIGHLIGHT_SWATCHES.indexOf(state.strokeColor.toLowerCase()) < 0) state.strokeColor = '#fef08a';
+        } else if (tool === 'pen') {
+            var pTip = PEN_TIPS.filter(function (x) { return x.id === state.penTip; })[0] || PEN_TIPS[0];
+            state.strokeWidth = pTip.width;
+            state.opacity = pTip.opacity;
+            if (HIGHLIGHT_SWATCHES.indexOf(state.strokeColor.toLowerCase()) >= 0 && state.strokeColor !== '#fde047') {
+                state.strokeColor = '#0f172a';
+            }
+        } else if (tool !== 'select') {
+            if (state.opacity < 0.5) state.opacity = 1;
+            if (state.strokeWidth > 16) state.strokeWidth = 5;
+        }
 
         modal.querySelectorAll('.studio-tool').forEach(function (btn) {
             btn.classList.toggle('active', btn.getAttribute('data-stool') === tool);
@@ -754,10 +1065,16 @@
     }
 
     function hitResizeHandle(pt, ly) {
-        if (!ly || ly.locked || ly.type === 'path') return false;
+        if (!ly || ly.locked || ly.hidden) return null;
         var b = layerBounds(ly);
-        var hs = Math.max(16, Math.max(28, state.w / 28) / Math.sqrt(Math.max(1, view.scale)));
-        return pt.x >= b.x + b.w - hs && pt.x <= b.x + b.w + hs && pt.y >= b.y + b.h - hs && pt.y <= b.y + b.h + hs;
+        var hs = Math.max(20, Math.max(30, state.w / 26) / Math.sqrt(Math.max(1, view.scale)));
+        var handles = getCornerHandles(b);
+        var bestId = null, bestD = hs;
+        for (var i = 0; i < handles.length; i++) {
+            var d = Math.hypot(pt.x - handles[i].x, pt.y - handles[i].y);
+            if (d <= bestD) { bestD = d; bestId = handles[i].id; }
+        }
+        return bestId;
     }
 
     function cancelAccidentalDrag() {
@@ -846,6 +1163,27 @@
         e.preventDefault();
         var pt = canvasPoint(e);
 
+        /* Permitir redimensionar desde cualquiera de las 4 esquinas del objeto seleccionado inmediatamente */
+        if (state.tool !== 'erase' && state.selectedId) {
+            var activeSel = findLayer(state.selectedId);
+            var cornerHit = activeSel ? hitResizeHandle(pt, activeSel) : null;
+            if (cornerHit) {
+                pushUndo();
+                drag = {
+                    mode: 'resize',
+                    handle: cornerHit,
+                    layer: activeSel,
+                    sx: pt.x,
+                    sy: pt.y,
+                    orig: JSON.parse(JSON.stringify(activeSel)),
+                    origBounds: layerBounds(activeSel),
+                    startedAt: Date.now()
+                };
+                vib(10);
+                return;
+            }
+        }
+
         if (state.tool === 'text') {
             var tTxt = (e.touches && e.touches[0]) || e;
             pendingTextTap = { pt: pt, x0: tTxt.clientX, y0: tTxt.clientY };
@@ -863,9 +1201,19 @@
         }
         if (state.tool === 'select') {
             var cur = state.selectedId ? findLayer(state.selectedId) : null;
-            if (cur && hitResizeHandle(pt, cur)) {
+            var curHandle = cur ? hitResizeHandle(pt, cur) : null;
+            if (cur && curHandle) {
                 pushUndo();
-                drag = { mode: 'resize', layer: cur, sx: pt.x, sy: pt.y, orig: JSON.parse(JSON.stringify(cur)), startedAt: Date.now() };
+                drag = {
+                    mode: 'resize',
+                    handle: curHandle,
+                    layer: cur,
+                    sx: pt.x,
+                    sy: pt.y,
+                    orig: JSON.parse(JSON.stringify(cur)),
+                    origBounds: layerBounds(cur),
+                    startedAt: Date.now()
+                };
                 return;
             }
             var hit = hitTest(pt);
@@ -915,21 +1263,33 @@
             return;
         }
 
-        /* Crear trazo o figura */
+        /* Crear trazo o figura con estilo de punta / línea profesional */
         pushUndo();
         if (state.tool === 'pen' || state.tool === 'brush') {
             var pathLy = {
-                id: nextId(), type: 'path', isBrush: state.tool === 'brush',
-                color: state.strokeColor, strokeWidth: state.strokeWidth, opacity: state.opacity,
+                id: nextId(),
+                type: 'path',
+                isBrush: state.tool === 'brush',
+                tipStyle: state.tool === 'brush' ? state.brushTip : state.penTip,
+                color: state.strokeColor,
+                strokeWidth: state.strokeWidth,
+                opacity: state.opacity,
                 points: [pt]
             };
             state.layers.push(pathLy); state.selectedId = pathLy.id;
             drag = { mode: 'draw-path', layer: pathLy, startedAt: Date.now() };
         } else {
             var shLy = {
-                id: nextId(), type: state.tool,
-                color: state.strokeColor, fillColor: state.fillColor, filled: state.filled,
-                strokeWidth: state.strokeWidth, opacity: state.opacity,
+                id: nextId(),
+                type: state.tool,
+                color: state.strokeColor,
+                fillColor: state.fillColor,
+                filled: state.filled,
+                strokeWidth: state.strokeWidth,
+                opacity: state.opacity,
+                dashStyle: state.dashStyle,
+                doubleArrow: state.doubleArrow,
+                rounded: state.roundedRect,
                 x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y
             };
             state.layers.push(shLy); state.selectedId = shLy.id;
@@ -1001,7 +1361,11 @@
         var ly = drag.layer;
 
         if (drag.mode === 'draw-path') {
-            ly.points.push(pt);
+            if (ly.tipStyle === 'subrayador_recto' && ly.points.length > 0) {
+                ly.points = [ly.points[0], { x: pt.x, y: ly.points[0].y }];
+            } else {
+                ly.points.push(pt);
+            }
             renderCanvas(false);
         } else if (drag.mode === 'draw-shape') {
             ly.x2 = pt.x; ly.y2 = pt.y;
@@ -1017,12 +1381,61 @@
             }
             renderCanvas(true);
         } else if (drag.mode === 'resize') {
+            var ob = drag.origBounds || layerBounds(drag.orig);
+            var hId = drag.handle || 'se';
+            var minDim = Math.max(18, state.w / 65);
+            var left = ob.x, right = ob.x + ob.w, top = ob.y, bottom = ob.y + ob.h;
+            if (hId === 'nw' || hId === 'sw') left = Math.min(pt.x, right - minDim);
+            if (hId === 'ne' || hId === 'se') right = Math.max(pt.x, left + minDim);
+            if (hId === 'nw' || hId === 'ne') top = Math.min(pt.y, bottom - minDim);
+            if (hId === 'sw' || hId === 'se') bottom = Math.max(pt.y, top + minDim);
+            var newW = Math.max(minDim, right - left);
+            var newH = Math.max(minDim, bottom - top);
+
             if (ly.type === 'text') {
-                var delta = ((pt.x - drag.sx) * 0.45) + ((pt.y - drag.sy) * 0.75);
-                var factor = Math.max(0.25, 1 + delta / 160);
-                ly.size = Math.max(10, Math.min(240, Math.round(drag.orig.size * factor)));
+                var ratioW = newW / Math.max(1, ob.w);
+                var ratioH = newH / Math.max(1, ob.h);
+                var ratio = Math.max(0.2, Math.min(8, (ratioW + ratioH) * 0.5));
+                ly.size = Math.max(10, Math.min(260, Math.round(drag.orig.size * ratio)));
+                ly.x = drag.orig.x;
+                ly.y = drag.orig.y;
+                var nb = layerBounds(ly);
+                // Mantener anclada exactamente la esquina opuesta a la que se arrastra
+                if (hId === 'nw' || hId === 'sw') ly.x += (ob.x + ob.w) - (nb.x + nb.w);
+                else ly.x += ob.x - nb.x;
+                if (hId === 'nw' || hId === 'ne') ly.y += (ob.y + ob.h) - (nb.y + nb.h);
+                else ly.y += ob.y - nb.y;
+            } else if (ly.type === 'path') {
+                var oPts = drag.orig.points || [];
+                if (oPts.length > 0) {
+                    var pm = Math.max(8, drag.orig.strokeWidth || 4);
+                    var pMinX = Infinity, pMinY = Infinity, pMaxX = -Infinity, pMaxY = -Infinity;
+                    for (var pi = 0; pi < oPts.length; pi++) {
+                        if (oPts[pi].x < pMinX) pMinX = oPts[pi].x;
+                        if (oPts[pi].y < pMinY) pMinY = oPts[pi].y;
+                        if (oPts[pi].x > pMaxX) pMaxX = oPts[pi].x;
+                        if (oPts[pi].y > pMaxY) pMaxY = oPts[pi].y;
+                    }
+                    var oSpanX = Math.max(1, pMaxX - pMinX);
+                    var oSpanY = Math.max(1, pMaxY - pMinY);
+                    var nL = left + pm, nR = Math.max(nL + 4, right - pm);
+                    var nT = top + pm, nB = Math.max(nT + 4, bottom - pm);
+                    ly.points = oPts.map(function (p) {
+                        var ux = (p.x - pMinX) / oSpanX;
+                        var uy = (p.y - pMinY) / oSpanY;
+                        return { x: nL + ux * (nR - nL), y: nT + uy * (nB - nT) };
+                    });
+                }
             } else {
-                ly.x2 = pt.x; ly.y2 = pt.y;
+                var pad2 = Math.max(6, drag.orig.strokeWidth || 2);
+                var nLeft = left + pad2;
+                var nRight = Math.max(nLeft + 6, right - pad2);
+                var nTop = top + pad2;
+                var nBottom = Math.max(nTop + 6, bottom - pad2);
+                if (drag.orig.x1 <= drag.orig.x2) { ly.x1 = nLeft; ly.x2 = nRight; }
+                else { ly.x1 = nRight; ly.x2 = nLeft; }
+                if (drag.orig.y1 <= drag.orig.y2) { ly.y1 = nTop; ly.y2 = nBottom; }
+                else { ly.y1 = nBottom; ly.y2 = nTop; }
             }
             renderCanvas(true);
         }
@@ -1172,13 +1585,72 @@
         renderAll(); syncUndoRedo(); vib(16);
     }
 
-    /* ── Escáner de Texto estilo Google Lens ── */
-    function buildScanOverlay() {
+    /* ── Escáner de Texto estilo Google Lens + OCR 100% Local Mejorado ── */
+    function sortBlocksReadingOrder(blocks) {
+        if (!blocks || !blocks.length) return [];
+        return blocks.slice().sort(function (a, b) {
+            var tol = Math.max(0.012, Math.min(a.h || 0.02, b.h || 0.02) * 0.6);
+            if (Math.abs(a.y - b.y) > tol) return a.y - b.y;
+            return a.x - b.x;
+        });
+    }
+
+    function runStudioOcr(userTriggered) {
+        if (state.ocrBusy) {
+            if (userTriggered) toast('OCR ya está analizando esta página...', 'info');
+            return;
+        }
+        var appApi = window.__EENIGMA_APP_API__;
+        var ctxApi = getCtxApi();
+        if (!appApi || !appApi.runOcr) {
+            toast('OCR local requiere la app Android de EEnigmaPDF', 'error');
+            return;
+        }
+        var pg = ctxApi && ctxApi.getPage ? ctxApi.getPage(state.pageIndex) : null;
+        var srcUrl = (pg && (pg.baseDataUrl || pg.dataUrl)) || (state.baseImg && state.baseImg.src) || state.baseUrl;
+        if (!srcUrl) {
+            toast('No hay imagen cargada para OCR', 'error');
+            return;
+        }
+
+        state.ocrBusy = true;
+        var targetPage = state.pageIndex;
+        scanStatus.textContent = '⏳ Leyendo texto (OCR 100% local)...';
+        renderPropsBar();
+
+        appApi.runOcr(srcUrl).then(function (res) {
+            state.ocrBusy = false;
+            if (!modal || !modal.classList.contains('active') || state.pageIndex !== targetPage) return;
+            var blocks = sortBlocksReadingOrder((res && res.blocks) || []);
+            state.scanBlocks = blocks;
+            if (pg) pg.textBlocks = blocks;
+            buildScanOverlay(true);
+            renderPropsBar();
+            if (blocks.length > 0) {
+                toast('OCR completado: ' + blocks.length + ' líneas listas para copiar', 'success');
+            } else {
+                toast('No se detectó texto legible en esta página', 'info');
+            }
+        }).catch(function (err) {
+            state.ocrBusy = false;
+            if (!modal || !modal.classList.contains('active')) return;
+            scanStatus.textContent = 'Error en OCR local';
+            renderPropsBar();
+            toast('Error OCR: ' + (err && err.message ? err.message : err), 'error');
+        });
+    }
+
+    function buildScanOverlay(skipAutoOcr) {
         scanOverlay.innerHTML = '';
         state.selectedWords = {};
-        var blocks = state.scanBlocks || [];
+        var blocks = sortBlocksReadingOrder(state.scanBlocks || []);
+        state.scanBlocks = blocks;
         if (blocks.length === 0) {
-            scanStatus.textContent = 'Sin texto incrustado (imagen/escaneo)';
+            if (!skipAutoOcr && window.__EENIGMA_APP_API__ && window.__EENIGMA_APP_API__.runOcr) {
+                runStudioOcr(false);
+            } else {
+                scanStatus.textContent = 'Sin texto detectado · pulsa "🔍 Detectar OCR"';
+            }
             return;
         }
         blocks.forEach(function (b, idx) {
@@ -1244,6 +1716,15 @@
         el('studioSaveBtn').onclick = saveAndClose;
         undoBtn.onclick = doUndo;
         redoBtn.onclick = doRedo;
+        var sHintBtn = el('studioHintToggle');
+        var sHintWrap = el('studioHintWrap');
+        if (sHintBtn && sHintWrap) {
+            sHintBtn.onclick = function () {
+                var exp = sHintWrap.classList.toggle('expanded');
+                sHintBtn.textContent = exp ? 'Ocultar ▴' : 'Ver más ▾';
+                vib(10);
+            };
+        }
         el('studioLayersBtn').onclick = function () {
             var open = layersDrawer.classList.toggle('open');
             el('studioLayersBtn').classList.toggle('active', open);
@@ -1310,8 +1791,8 @@
             var txt = getScanText(false);
             scanModalText.value = txt;
             scanModalNote.textContent = state.scanBlocks.length > 0
-                ? 'Selecciona cualquier parte o pulsa "Copiar todo".'
-                : 'Esta página es una imagen/escaneo sin capa de texto incrustada. Puedes usar "PDF a imágenes" y compartirla con Google Lens si requieres OCR.';
+                ? 'Puedes editar, seleccionar una frase o pulsar "Copiar todo".'
+                : 'Aún no hay texto detectado. Cierra y pulsa "🔍 Detectar OCR" para leer el texto 100% local.';
             scanModal.classList.add('active');
         };
         el('studioScanModalClose').onclick = function () { scanModal.classList.remove('active'); };
@@ -1319,6 +1800,10 @@
     }
 
     function open(pageIndex, options) {
+        // Exclusividad estricta: nunca tener Modo Studio y Modo Arquitecto abiertos a la vez
+        if (window.EEnigmaArchitect && window.EEnigmaArchitect.isOpen && window.EEnigmaArchitect.isOpen()) {
+            window.EEnigmaArchitect.close();
+        }
         initDom();
         var api = getCtxApi();
         if (!api) return;
@@ -1327,6 +1812,8 @@
         options = options || {};
 
         state.pageIndex = pageIndex;
+        state.ocrBusy = false;
+        // Studio siempre trabaja en su propia capa sobre la base limpia (sin mezclarse con Arquitecto)
         state.baseUrl = page.baseDataUrl || page.dataUrl;
         state.layers = cloneLayers(page.layers || []);
         state.scanBlocks = page.textBlocks || [];
@@ -1379,27 +1866,34 @@
         renderCanvas(false);
         var flatUrl = canvas.toDataURL('image/jpeg', 0.94);
         var orig = api.getPage(state.pageIndex) || {};
-        api.updatePage(state.pageIndex, {
+        // Preserva intactos todos los metadatos y capas separadas de Modo Arquitecto (sourceDocId, annotations, architectItems)
+        api.updatePage(state.pageIndex, Object.assign({}, orig, {
             dataUrl: flatUrl,
             baseDataUrl: state.baseUrl,
+            studioPreviewUrl: flatUrl,
             width: state.w,
             height: state.h,
             rotation: orig.rotation || 0,
             layers: cloneLayers(state.layers),
             textBlocks: state.scanBlocks
-        });
-        toast('Cambios guardados en página ' + (state.pageIndex + 1), 'success');
+        }));
+        toast('Cambios de Studio guardados en página ' + (state.pageIndex + 1), 'success');
         close();
     }
 
     function close() {
         stopViewMotion();
+        state.ocrBusy = false;
         pinchState = null; panState = null; drag = null; pendingTextTap = null;
         resetView(false);
         if (textModal) textModal.classList.remove('active');
         if (scanModal) scanModal.classList.remove('active');
         if (modal) modal.classList.remove('active');
         state.baseImg = null;
+    }
+
+    function isOpen() {
+        return !!(modal && modal.classList.contains('active'));
     }
 
     function handleBack() {
@@ -1410,5 +1904,24 @@
         return false;
     }
 
-    window.EEnigmaStudio = { open: open, close: close, handleBack: handleBack };
+    function flushDraft() {
+        if (!isOpen() || !state.baseImg) return;
+        var api = getCtxApi();
+        if (!api) return;
+        renderCanvas(false);
+        var flatUrl = canvas.toDataURL('image/jpeg', 0.94);
+        var orig = api.getPage(state.pageIndex) || {};
+        api.updatePage(state.pageIndex, Object.assign({}, orig, {
+            dataUrl: flatUrl,
+            baseDataUrl: state.baseUrl,
+            studioPreviewUrl: flatUrl,
+            width: state.w,
+            height: state.h,
+            rotation: orig.rotation || 0,
+            layers: cloneLayers(state.layers),
+            textBlocks: state.scanBlocks
+        }));
+    }
+
+    window.EEnigmaStudio = { open: open, close: close, isOpen: isOpen, flushDraft: flushDraft, handleBack: handleBack };
 })();

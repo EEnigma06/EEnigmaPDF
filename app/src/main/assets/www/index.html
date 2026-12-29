@@ -18,6 +18,9 @@
                 <p>Editor Profesional · 100% Local</p>
             </div>
             <div class="header-actions">
+                <button type="button" class="theme-toggle" id="headerPrintBtn" aria-label="Imprimir documento" title="Imprimir" style="display:none;">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                </button>
                 <button type="button" class="theme-toggle" id="themeToggle" aria-label="Cambiar tema">🌙</button>
                 <button type="button" class="credits-toggle" id="creditsToggle" aria-label="Mostrar créditos">
                     <span aria-hidden="true">⚡</span>
@@ -52,8 +55,8 @@
                     <div id="donationMessage" class="donation-text"></div>
                     <div id="donationCode" class="donation-code" style="display:none;"></div>
                     <div id="donationAfterText" class="donation-text" style="display:none;margin-top:15px;"></div>
-                    <a href="https://paypal.me/EEnigmaCeroseis" target="_blank" rel="noopener" class="donation-link" id="donationLink">
-                        💳 Invitar un Café vía PayPal
+                    <a href="https://paypal.me/EEnigmaCeroseis" target="_blank" rel="noopener" class="donation-link" id="donationLink" role="button" aria-expanded="false">
+                        Apoya Mi Proyecto ▾
                     </a>
                     <div class="donation-counter" id="donationCounter"></div>
                 </div>
@@ -81,10 +84,34 @@
         </div>
 
         <div class="progress-container" id="progressContainer" role="status" aria-live="polite">
-            <div class="progress-bar-wrapper">
-                <div class="progress-bar" id="progressBar">0%</div>
+            <div class="progress-card">
+                <div class="progress-head">
+                    <div class="progress-label-wrap">
+                        <span class="progress-orb" aria-hidden="true"></span>
+                        <span class="progress-text" id="progressText">Procesando...</span>
+                    </div>
+                    <span class="progress-pct" id="progressPct">0%</span>
+                </div>
+                <div class="progress-bar-wrapper">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
             </div>
-            <div class="progress-text" id="progressText">Procesando...</div>
+        </div>
+
+        <div class="workspace-quickbar" id="workspaceQuickbar" role="toolbar" aria-label="Deshacer y rehacer" style="display:none;">
+            <span class="wq-doc-meta" id="quickDocMeta">Documento</span>
+            <div class="wq-actions">
+                <button type="button" class="wq-btn" id="quickUndoBtn" disabled aria-label="Deshacer última acción">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                    <span>Deshacer</span>
+                    <span class="wq-count" id="quickUndoCount"></span>
+                </button>
+                <button type="button" class="wq-btn" id="quickRedoBtn" disabled aria-label="Rehacer acción">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+                    <span>Rehacer</span>
+                    <span class="wq-count" id="quickRedoCount"></span>
+                </button>
+            </div>
         </div>
 
         <main class="pages-container" id="pagesContainer">
@@ -94,10 +121,27 @@
                 </svg>
                 <h3>No hay PDF cargado</h3>
                 <p>Todo se procesa en tu dispositivo, sin subir archivos a la nube.</p>
-                <div class="empty-actions">
-                    <button type="button" class="btn btn-primary" id="emptyLoadPdfBtn">📂 Cargar PDF</button>
-                    <button type="button" class="btn btn-teal" id="emptyImagesBtn">🖼️ Imágenes a PDF</button>
-                    <button type="button" class="btn btn-secondary" id="emptyBlankBtn">➕ Página en Blanco</button>
+                <div class="empty-actions empty-grid-pro">
+                    <button type="button" class="empty-pro-card primary" id="emptyLoadPdfBtn">
+                        <span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+                        <strong>Cargar PDF</strong>
+                        <small>Abrir documento local</small>
+                    </button>
+                    <button type="button" class="empty-pro-card accent" id="emptyScanDocBtn">
+                        <span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+                        <strong>Escanear Hoja</strong>
+                        <small>Cámara · 4 esquinas · OCR</small>
+                    </button>
+                    <button type="button" class="empty-pro-card" id="emptyImagesBtn">
+                        <span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>
+                        <strong>Imágenes a PDF</strong>
+                        <small>Convertir fotos a hojas</small>
+                    </button>
+                    <button type="button" class="empty-pro-card" id="emptyBlankBtn">
+                        <span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>
+                        <strong>Página en Blanco</strong>
+                        <small>Lisa, rayada o cuadrícula</small>
+                    </button>
                 </div>
             </div>
         </main>
@@ -107,145 +151,213 @@
         <section class="credits-section" id="creditsSection" aria-label="Créditos de desarrollo">
             <div class="credits-badge"><span aria-hidden="true">⚡</span><span>Desarrollo Oficial</span></div>
             <div class="credits-title">Desarrollado por</div>
-            <div class="credits-developer">Edwin Eduardo Platas Gómez</div>
+            <div class="credits-developer">EDWIN EDUARDO PLATAS GOMEZ</div>
             <div class="credits-alias">« EEnigma06 »</div>
             <div class="credits-divider"></div>
             <div class="credits-description">
-                Aplicación de edición de PDF desarrollada con HTML, CSS y JavaScript puro.
-                Arquitectura propia con procesamiento local en el dispositivo, garantizando privacidad total
-                y máxima calidad sin depender de servidores externos.
+                Suite profesional de edición de PDF desarrollada con arquitectura híbrida en Kotlin,
+                Rust (WebAssembly), HTML5, CSS3 y JavaScript. Procesamiento 100% local en el dispositivo
+                con motor nativo PdfRenderer, OCR sin conexión y privacidad total sin servidores externos.
             </div>
             <div class="credits-tech">
+                <span class="credits-tech-tag">Kotlin</span>
+                <span class="credits-tech-tag">Rust · WebAssembly</span>
                 <span class="credits-tech-tag">HTML5</span>
                 <span class="credits-tech-tag">CSS3</span>
                 <span class="credits-tech-tag">JavaScript ES6+</span>
+                <span class="credits-tech-tag">PdfRenderer</span>
+                <span class="credits-tech-tag">ML Kit OCR</span>
                 <span class="credits-tech-tag">PDF.js</span>
                 <span class="credits-tech-tag">pdf-lib</span>
+                <span class="credits-tech-tag">Web Audio API</span>
             </div>
             <div class="credits-year">© 2026 — Todos los derechos reservados</div>
+
+            <div class="creator-vault-box" id="creatorVaultBox" aria-label="Acceso exclusivo del creador">
+                <div class="creator-vault-head">
+                    <span class="creator-vault-ico" aria-hidden="true">🔐</span>
+                    <span class="creator-vault-title">Acceso exclusivo del creador</span>
+                </div>
+                <p class="creator-vault-sub">Apartado reservado únicamente para el creador de EEnigmaPDF. Ingresa tu código secreto de 6 dígitos.</p>
+                <div class="creator-vault-row">
+                    <input
+                        type="password"
+                        id="creatorCodeInput"
+                        class="creator-code-input"
+                        inputmode="numeric"
+                        maxlength="8"
+                        autocomplete="off"
+                        placeholder="••-••-••"
+                        aria-label="Código secreto de 6 dígitos del creador"
+                    />
+                    <button type="button" class="creator-unlock-btn" id="creatorUnlockBtn">Acceder</button>
+                </div>
+                <div class="creator-code-err" id="creatorCodeErr" role="alert" style="display:none;"></div>
+            </div>
         </section>
     </div>
 
     <nav class="side-toolbar" aria-label="Herramientas principales">
         <button type="button" class="side-btn side-btn-primary" id="sideBtnFile" aria-label="Menú Archivo" aria-haspopup="true" aria-controls="menuFile">
-            <span aria-hidden="true">📁</span>
+            <span class="side-btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
             <span class="side-btn-label">Archivo</span>
         </button>
         <button type="button" class="side-btn side-btn-purple" id="sideBtnEdit" aria-label="Menú Editar" aria-haspopup="true" aria-controls="menuEdit">
-            <span aria-hidden="true">✏️</span>
+            <span class="side-btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
             <span class="side-btn-label">Editar</span>
         </button>
         <button type="button" class="side-btn side-btn-teal" id="sideBtnDoc" aria-label="Menú Documento" aria-haspopup="true" aria-controls="menuDoc">
-            <span aria-hidden="true">📄</span>
+            <span class="side-btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
             <span class="side-btn-label">Doc</span>
         </button>
         <button type="button" class="side-btn side-btn-nav" id="sideBtnNav" aria-label="Abrir Navegador de páginas">
-            <span aria-hidden="true">📑</span>
+            <span class="side-btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
             <span class="side-btn-label">Págs</span>
             <span class="side-btn-badge" id="navBadge" style="display:none;">0</span>
         </button>
         <button type="button" class="side-btn side-btn-coffee" id="sideBtnCoffee" aria-label="Compilar con Cafeína">
-            <span aria-hidden="true">☕</span>
+            <span class="side-btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></span>
             <span class="side-btn-label">Apoyo</span>
         </button>
     </nav>
 
     <!-- ── Menú Archivo ── -->
     <div class="side-menu" id="menuFile" role="menu" aria-label="Opciones de Archivo">
-        <div class="side-menu-title">📁 Archivo</div>
+        <div class="side-menu-title"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Archivo</span></div>
         <div class="side-menu-group">Importar y crear</div>
         <button type="button" class="side-menu-item" role="menuitem" id="btnLoadPdf">
-            <span class="smi-icon">📂</span><span class="smi-text"><strong>Cargar PDF</strong><small>Abrir un documento nuevo</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+            <span class="smi-text"><strong>Cargar PDF</strong><small>Abrir un documento nuevo</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="btnAppendPdf">
-            <span class="smi-icon">📚</span><span class="smi-text"><strong>Combinar / Anexar PDFs</strong><small>Agrega uno o varios al final</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 20h10a2 2 0 0 0 2-2V8"/><line x1="10" y1="9" x2="10" y2="15"/><line x1="7" y1="12" x2="13" y2="12"/></svg></span>
+            <span class="smi-text"><strong>Combinar / Anexar PDFs</strong><small>Agrega uno o varios al final</small></span>
+        </button>
+        <button type="button" class="side-menu-item" role="menuitem" id="btnScanDoc">
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+            <span class="smi-text"><strong>Escanear Documento</strong><small>Cámara estilo Lens · 4 esquinas y OCR</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="btnImagesPdf">
-            <span class="smi-icon">🖼️</span><span class="smi-text"><strong>Imágenes a PDF</strong><small>Ajuste de hoja y márgenes</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>
+            <span class="smi-text"><strong>Imágenes a PDF</strong><small>Ajuste de hoja y márgenes</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="btnBlankPage">
-            <span class="smi-icon">➕</span><span class="smi-text"><strong>Página en Blanco</strong><small>Lisa, rayada o cuadrícula</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>
+            <span class="smi-text"><strong>Página en Blanco</strong><small>Lisa, rayada o cuadrícula</small></span>
         </button>
         <div class="side-menu-divider"></div>
-        <div class="side-menu-group">Exportar y documento</div>
+        <div class="side-menu-group">Exportar e imprimir</div>
         <button type="button" class="side-menu-item" role="menuitem" id="btnDocInfo" disabled>
-            <span class="smi-icon">ℹ️</span><span class="smi-text"><strong>Info del Documento</strong><small>Peso, medidas y orientación</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></span>
+            <span class="smi-text"><strong>Info del Documento</strong><small>Peso, medidas y orientación</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="btnPdfToImages" disabled>
-            <span class="smi-icon">🖼️</span><span class="smi-text"><strong>PDF a imágenes</strong><small>JPG, PNG o WebP con calidad</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8"/><polyline points="8 12 12 16 16 12"/></svg></span>
+            <span class="smi-text"><strong>PDF a Imágenes</strong><small>JPG, PNG o WebP con calidad</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="saveBtn" disabled>
-            <span class="smi-icon">💾</span><span class="smi-text"><strong>Guardar PDF</strong><small>Calidad, hoja y metadatos</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>
+            <span class="smi-text"><strong>Guardar PDF</strong><small>Calidad, hoja y metadatos</small></span>
+        </button>
+        <button type="button" class="side-menu-item" role="menuitem" id="printBtn" disabled>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></span>
+            <span class="smi-text"><strong>Imprimir (Red Wi-Fi)</strong><small>Impresoras en red, vista previa y Word</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="shareBtn" disabled>
-            <span class="smi-icon">📨</span><span class="smi-text"><strong>Compartir PDF</strong><small>Envío rápido desde Android</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
+            <span class="smi-text"><strong>Compartir PDF</strong><small>Envío rápido desde Android</small></span>
         </button>
         <div class="side-menu-divider"></div>
         <button type="button" class="side-menu-item danger" role="menuitem" id="clearBtn" disabled>
-            <span class="smi-icon">🗑️</span><span class="smi-text"><strong>Limpiar Todo</strong><small>Cerrar documento actual</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span>
+            <span class="smi-text"><strong>Limpiar Todo</strong><small>Cerrar documento actual</small></span>
         </button>
     </div>
 
     <!-- ── Menú Editar ── -->
     <div class="side-menu" id="menuEdit" role="menu" aria-label="Herramientas de Edición">
-        <div class="side-menu-title">✏️ Editar</div>
+        <div class="side-menu-title"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Editar</span></div>
         <div class="side-menu-row">
             <button type="button" class="side-menu-chip" id="undoBtn" disabled>↶ Deshacer <span id="undoCount"></span></button>
             <button type="button" class="side-menu-chip" id="redoBtn" disabled>↷ Rehacer <span id="redoCount"></span></button>
         </div>
         <div class="side-menu-divider"></div>
+        <div class="side-menu-group">Editores profesionales</div>
+        <button type="button" class="side-menu-item" role="menuitem" id="toolStudio" disabled>
+            <span class="smi-icon accent"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><circle cx="11" cy="11" r="2"/></svg></span>
+            <span class="smi-text"><strong>Modo Studio</strong><small>Dibujo, texto, figuras, capas y OCR</small></span>
+        </button>
+        <button type="button" class="side-menu-item" role="menuitem" id="toolArchitect" disabled>
+            <span class="smi-icon accent"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>
+            <span class="smi-text"><strong>Modo Arquitecto</strong><small>Texto, imágenes, parches y comentarios</small></span>
+        </button>
+        <div class="side-menu-divider"></div>
         <div class="side-menu-group">Contenido y apariencia</div>
         <button type="button" class="side-menu-item" role="menuitem" id="toolWatermark" disabled>
-            <span class="smi-icon">💧</span><span class="smi-text"><strong>Marca de Agua</strong><small>Texto o logo con vista previa</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
+            <span class="smi-text"><strong>Marca de Agua</strong><small>Texto o logo con vista previa</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolPageNumbers" disabled>
-            <span class="smi-icon">🔢</span><span class="smi-text"><strong>Numerar Páginas</strong><small>Prefijo, portada y fondo</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg></span>
+            <span class="smi-text"><strong>Numerar Páginas</strong><small>Prefijo, portada y fondo</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolSignature" disabled>
-            <span class="smi-icon">✍️</span><span class="smi-text"><strong>Firma Digital</strong><small>Tinta transparente e imagen</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19h20"/><path d="M4 15c2-4 5-8 7-8s1 6 3 6 4-4 6-4"/></svg></span>
+            <span class="smi-text"><strong>Firma Digital</strong><small>Tinta transparente e imagen</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolFilters" disabled>
-            <span class="smi-icon">🎨</span><span class="smi-text"><strong>Filtros y Escaneo</strong><small>Realce, brillo y contraste en vivo</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg></span>
+            <span class="smi-text"><strong>Filtros y Realce</strong><small>Brillo, contraste y limpieza en vivo</small></span>
         </button>
         <div class="side-menu-divider"></div>
         <div class="side-menu-group">Geometría y copia</div>
         <button type="button" class="side-menu-item" role="menuitem" id="toolRotateAngle" disabled>
-            <span class="smi-icon">📐</span><span class="smi-text"><strong>Rotación Libre</strong><small>Preajustes y ángulo exacto</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L21 10"/></svg></span>
+            <span class="smi-text"><strong>Rotación Libre</strong><small>Preajustes y ángulo exacto</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolCrop" disabled>
-            <span class="smi-icon">✂️</span><span class="smi-text"><strong>Recortar Márgenes</strong><small>Recorte visual por porcentaje</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></span>
+            <span class="smi-text"><strong>Recortar Márgenes</strong><small>Recorte visual por porcentaje</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolDuplicate" disabled>
-            <span class="smi-icon">📋</span><span class="smi-text"><strong>Duplicar Páginas</strong><small>Clona la selección o todo</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+            <span class="smi-text"><strong>Duplicar Páginas</strong><small>Clona la selección o todo</small></span>
         </button>
     </div>
 
     <!-- ── Menú Doc ── -->
     <div class="side-menu" id="menuDoc" role="menu" aria-label="Herramientas de Documento">
-        <div class="side-menu-title">📄 Documento</div>
+        <div class="side-menu-title"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Documento</span></div>
         <div class="side-menu-group">Dividir y extraer</div>
         <button type="button" class="side-menu-item" role="menuitem" id="toolSplit" disabled>
-            <span class="smi-icon">✂️</span><span class="smi-text"><strong>Dividir PDF</strong><small>Individual, cada N o K partes</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></span>
+            <span class="smi-text"><strong>Dividir PDF</strong><small>Individual, cada N o K partes</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolSplitRanges" disabled>
-            <span class="smi-icon">📊</span><span class="smi-text"><strong>Dividir por Rangos</strong><small>Validación y nombres propios</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg></span>
+            <span class="smi-text"><strong>Dividir por Rangos</strong><small>Validación y nombres propios</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolExtract" disabled>
-            <span class="smi-icon">📤</span><span class="smi-text"><strong>Extraer Páginas</strong><small>Pares, impares, rango u orientación</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="12 18 12 12"/><polyline points="9 15 12 12 15 15"/></svg></span>
+            <span class="smi-text"><strong>Extraer Páginas</strong><small>Pares, impares, rango u orientación</small></span>
         </button>
         <div class="side-menu-divider"></div>
         <div class="side-menu-group">Organizar y optimizar</div>
         <button type="button" class="side-menu-item" role="menuitem" id="toolReorder" disabled>
-            <span class="smi-icon">🔃</span><span class="smi-text"><strong>Reordenar Avanzado</strong><small>Invertir, intercalar o mover</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
+            <span class="smi-text"><strong>Reordenar Avanzado</strong><small>Invertir, intercalar o mover</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolExportImages" disabled>
-            <span class="smi-icon">🖼️</span><span class="smi-text"><strong>Exportar a Imágenes</strong><small>Guardar páginas como JPG o PNG</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>
+            <span class="smi-text"><strong>Exportar a Imágenes</strong><small>Guardar páginas como JPG o PNG</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolCompress" disabled>
-            <span class="smi-icon">🗜️</span><span class="smi-text"><strong>Comprimir PDF</strong><small>Preajustes y modo personalizado</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg></span>
+            <span class="smi-text"><strong>Comprimir PDF</strong><small>Preajustes y modo personalizado</small></span>
         </button>
         <button type="button" class="side-menu-item" role="menuitem" id="toolMetadata" disabled>
-            <span class="smi-icon">🏷️</span><span class="smi-text"><strong>Metadatos</strong><small>Título, autor y propiedades</small></span>
+            <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
+            <span class="smi-text"><strong>Metadatos</strong><small>Título, autor y propiedades</small></span>
         </button>
     </div>
 
@@ -304,14 +416,25 @@
 
     <div class="viewer-modal" id="viewerModal" role="dialog" aria-modal="true" aria-label="Visor de página">
         <div class="viewer-header">
-            <div class="viewer-title">
-                <span>🔍 Visor</span>
-                <span class="viewer-counter" id="viewerCounter">1 / 1</span>
-            </div>
-            <div class="viewer-header-actions">
-                <button type="button" class="viewer-btn-pill" id="viewerScanBtn" aria-label="Escanear y copiar texto">🔍 <span>Texto</span></button>
-                <button type="button" class="viewer-btn-pill primary" id="viewerStudioBtn" aria-label="Editar y anotar página">✏️ <span>Editar</span></button>
-                <button type="button" class="viewer-btn" id="viewerRotateBtn" aria-label="Rotar página 90 grados">🔄</button>
+            <div class="viewer-header-actions viewer-header-full">
+                <button type="button" class="viewer-btn-pill arch" id="viewerArchitectBtn" aria-label="Abrir Modo Arquitecto">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+                    <span>Arquitecto</span>
+                </button>
+                <button type="button" class="viewer-btn-pill primary" id="viewerStudioBtn" aria-label="Abrir Modo Studio">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+                    <span>Studio</span>
+                </button>
+                <button type="button" class="viewer-btn-pill" id="viewerScanBtn" aria-label="Escanear y copiar texto">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="14" y2="14"/></svg>
+                    <span>OCR</span>
+                </button>
+                <button type="button" class="viewer-btn" id="viewerPrintBtn" aria-label="Imprimir documento" title="Imprimir">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                </button>
+                <button type="button" class="viewer-btn" id="viewerRotateBtn" aria-label="Rotar página 90 grados">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L21 10"/></svg>
+                </button>
                 <button type="button" class="viewer-btn close-btn" id="viewerCloseBtn" aria-label="Cerrar visor">✕</button>
             </div>
         </div>
@@ -323,6 +446,7 @@
             <button type="button" class="viewer-nav-btn next" id="viewerNextBtn" aria-label="Página siguiente">›</button>
         </div>
         <div class="viewer-footer">
+            <span class="viewer-counter viewer-counter-pill" id="viewerCounter">Pág. 1 / 1</span>
             <div class="viewer-zoom-controls">
                 <button type="button" class="viewer-zoom-btn" id="viewerZoomOut" aria-label="Alejar">−</button>
                 <span class="viewer-zoom-level" id="viewerZoomLevel">100%</span>
@@ -355,6 +479,14 @@
 
         <div class="studio-props-bar" id="studioPropsBar"></div>
 
+        <div class="hint-expandable" id="studioHintWrap">
+            <div class="hint-expand-head">
+                <span class="hint-expand-short" id="studioHintBar">🎨 Selecciona una herramienta abajo para empezar</span>
+                <button type="button" class="hint-expand-btn" id="studioHintToggle">Ver más ▾</button>
+            </div>
+            <div class="hint-expand-body" id="studioHintDetails"></div>
+        </div>
+
         <div class="studio-stage-wrap" id="studioStageWrap">
             <div class="studio-stage" id="studioStage">
                 <canvas id="studioCanvas"></canvas>
@@ -385,19 +517,19 @@
         </div>
 
         <div class="studio-toolbar" role="toolbar" aria-label="Herramientas de anotación">
-            <button type="button" class="studio-tool active" data-stool="select"><span>↖</span><small>Mover</small></button>
-            <button type="button" class="studio-tool" data-stool="text"><span>T</span><small>Texto</small></button>
-            <button type="button" class="studio-tool" data-stool="pen"><span>🖊</span><small>Pluma</small></button>
-            <button type="button" class="studio-tool" data-stool="brush"><span>🖌</span><small>Pincel</small></button>
-            <button type="button" class="studio-tool" data-stool="line"><span>╱</span><small>Línea</small></button>
-            <button type="button" class="studio-tool" data-stool="arrow"><span>➜</span><small>Flecha</small></button>
-            <button type="button" class="studio-tool" data-stool="rect"><span>▭</span><small>Rect.</small></button>
-            <button type="button" class="studio-tool" data-stool="ellipse"><span>◯</span><small>Óvalo</small></button>
-            <button type="button" class="studio-tool" data-stool="triangle"><span>△</span><small>Triáng.</small></button>
-            <button type="button" class="studio-tool" data-stool="diamond"><span>◇</span><small>Rombo</small></button>
-            <button type="button" class="studio-tool" data-stool="star"><span>☆</span><small>Estrella</small></button>
-            <button type="button" class="studio-tool" data-stool="scan"><span>🔍</span><small>Texto IA</small></button>
-            <button type="button" class="studio-tool" data-stool="erase"><span>🧹</span><small>Borrar</small></button>
+            <button type="button" class="studio-tool active" data-stool="select"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg></span><small>Mover</small></button>
+            <button type="button" class="studio-tool" data-stool="text"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span><small>Texto</small></button>
+            <button type="button" class="studio-tool" data-stool="pen"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg></span><small>Pluma</small></button>
+            <button type="button" class="studio-tool" data-stool="brush"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></span><small>Resaltar</small></button>
+            <button type="button" class="studio-tool" data-stool="line"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="19" x2="19" y2="5"/></svg></span><small>Línea</small></button>
+            <button type="button" class="studio-tool" data-stool="arrow"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="11 5 19 5 19 13"/></svg></span><small>Flecha</small></button>
+            <button type="button" class="studio-tool" data-stool="rect"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></span><small>Rect.</small></button>
+            <button type="button" class="studio-tool" data-stool="ellipse"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6.5"/></svg></span><small>Óvalo</small></button>
+            <button type="button" class="studio-tool" data-stool="triangle"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19 3 19"/></svg></span><small>Triáng.</small></button>
+            <button type="button" class="studio-tool" data-stool="diamond"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 3 21 12 12 21 3 12"/></svg></span><small>Rombo</small></button>
+            <button type="button" class="studio-tool" data-stool="star"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><small>Estrella</small></button>
+            <button type="button" class="studio-tool" data-stool="scan"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="14" y2="14"/></svg></span><small>OCR</small></button>
+            <button type="button" class="studio-tool" data-stool="erase"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1L13.1 3.8c.6-.6 1.5-.6 2.1 0l5 5c.6.6.6 1.5 0 2.1L11 20"/></svg></span><small>Borrar</small></button>
         </div>
     </div>
 
@@ -472,7 +604,7 @@
             <h3>🔍 Texto detectado</h3>
             <p id="studioScanModalNote" style="font-size:0.84em;color:var(--text-muted);"></p>
             <div class="form-group">
-                <textarea id="studioScanTextArea" rows="10" readonly placeholder="No hay texto incrustado en esta página..."></textarea>
+                <textarea id="studioScanTextArea" rows="10" placeholder="No hay texto detectado en esta página..."></textarea>
             </div>
             <div class="modal-buttons">
                 <button type="button" class="btn btn-secondary" id="studioScanModalClose">Cerrar</button>
@@ -481,12 +613,383 @@
         </div>
     </div>
 
+    <!-- ── Escáner de Documentos estilo Microsoft Lens (100% Local) ── -->
+    <div class="lens-modal" id="lensModal" role="dialog" aria-modal="true" aria-label="Escáner de documentos">
+        <div class="lens-header">
+            <div class="lens-header-left">
+                <button type="button" class="studio-icon-btn" id="lensCloseBtn" aria-label="Cerrar escáner">✕</button>
+                <div class="studio-title-wrap">
+                    <span class="studio-title" id="lensTitle">Ajustar esquinas</span>
+                    <span class="studio-page-badge" id="lensBatchBadge">1 hoja</span>
+                </div>
+            </div>
+            <div class="lens-header-actions">
+                <button type="button" class="lens-hdr-btn" id="lensGalleryBtn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                    <span>Galería</span>
+                </button>
+                <button type="button" class="lens-hdr-btn" id="lensRetakeBtn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    <span>Repetir</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="lens-stage-wrap" id="lensStageWrap">
+            <canvas id="lensCanvas"></canvas>
+            <canvas id="lensLoupe" class="lens-loupe" style="display:none;"></canvas>
+        </div>
+
+        <div class="lens-bottom-bar" id="lensCropBar">
+            <div class="lens-quick-grid">
+                <button type="button" class="lens-tool-card" id="lensAutoBtn">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z"/></svg>
+                    <span>Auto-bordes</span>
+                </button>
+                <button type="button" class="lens-tool-card" id="lensFullBtn">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></svg>
+                    <span>Hoja completa</span>
+                </button>
+                <button type="button" class="lens-tool-card" id="lensRotateBtn">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L21 10"/></svg>
+                    <span>Rotar 90°</span>
+                </button>
+            </div>
+            <button type="button" class="lens-primary-cta" id="lensNextFilterBtn">
+                <span>Estabilizar y continuar</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+        </div>
+
+        <div class="lens-bottom-bar" id="lensFilterBar" style="display:none;">
+            <div class="lens-section-head">
+                <span>FILTRO DE DOCUMENTO</span>
+                <button type="button" class="lens-reset-link" id="lensResetAdjBtn" style="visibility:hidden;">Restablecer ajustes</button>
+            </div>
+            <div class="lens-filter-chips" id="lensFilterChips"></div>
+            <div class="lens-sliders-pro">
+                <div class="lens-slider-item">
+                    <div class="lens-slider-meta"><span>Brillo</span><strong id="lensBrightVal">0</strong></div>
+                    <input type="range" id="lensBright" min="-40" max="40" value="0">
+                </div>
+                <div class="lens-slider-item">
+                    <div class="lens-slider-meta"><span>Contraste</span><strong id="lensContrastVal">0</strong></div>
+                    <input type="range" id="lensContrast" min="-30" max="50" value="0">
+                </div>
+            </div>
+            <div class="lens-filter-actions-pro">
+                <button type="button" class="lens-act-btn" id="lensBackCropBtn">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+                    <span>Esquinas</span>
+                </button>
+                <button type="button" class="lens-act-btn" id="lensOcrBtn">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="14" y2="14"/></svg>
+                    <span>OCR</span>
+                </button>
+                <button type="button" class="lens-act-btn" id="lensAddAnotherBtn">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>+ Hoja</span>
+                </button>
+                <button type="button" class="lens-act-btn primary" id="lensFinishBtn">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>Añadir PDF</span>
+                </button>
+            </div>
+        </div>
+        <input type="file" id="lensFileFallback" accept="image/*" capture="environment" hidden>
+    </div>
+
+    <!-- Modal OCR del Escáner Lens -->
+    <div class="modal studio-submodal" id="lensOcrModal" role="dialog" aria-modal="true" aria-label="Texto escaneado">
+        <div class="modal-content">
+            <h3>🔍 Texto detectado en la hoja (OCR local)</h3>
+            <div class="form-group">
+                <textarea id="lensOcrArea" rows="10" placeholder="Texto detectado..."></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn btn-secondary btn-sm" id="lensOcrClose">Cerrar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="lensOcrCopy">📋 Copiar todo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODO ARQUITECTO: Editor Estructural de PDF + Comentarios Reales ── -->
+    <div class="arch-modal" id="architectModal" role="dialog" aria-modal="true" aria-label="Modo Arquitecto">
+        <div class="arch-header-top">
+            <div class="arch-header-left">
+                <button type="button" class="studio-icon-btn" id="archCloseBtn" aria-label="Salir de Modo Arquitecto">✕</button>
+                <span class="arch-brand-title">🏛️ Arquitecto</span>
+            </div>
+            <div class="arch-header-right">
+                <button type="button" class="studio-icon-btn" id="archUndoBtn" aria-label="Deshacer" disabled>↶</button>
+                <button type="button" class="studio-icon-btn" id="archRedoBtn" aria-label="Rehacer" disabled>↷</button>
+                <button type="button" class="studio-pill-btn" id="archInspectorBtn" aria-label="Abrir Inspector">
+                    <span>Obj.</span><span class="studio-count" id="archInspectorCount">0</span>
+                </button>
+                <button type="button" class="studio-pill-btn save" id="archSaveBtn">Guardar</button>
+            </div>
+        </div>
+
+        <div class="arch-subbar">
+            <div class="arch-subbar-nav">
+                <button type="button" class="arch-nav-mini" id="archPrevPageBtn" aria-label="Página anterior">‹</button>
+                <span class="arch-page-label" id="archPageBadge">Pág. 1 de 1</span>
+                <button type="button" class="arch-nav-mini" id="archNextPageBtn" aria-label="Página siguiente">›</button>
+            </div>
+            <button type="button" class="arch-scope-pill" id="archScopeBtn" style="display:none;">Todas</button>
+        </div>
+
+        <div class="hint-expandable" id="archHintWrap">
+            <div class="hint-expand-head">
+                <span class="hint-expand-short" id="archHintBar">🏛️ Modo Todo: inspecciona todos los elementos</span>
+                <button type="button" class="hint-expand-btn" id="archHintToggle">Ver más ▾</button>
+            </div>
+            <div class="hint-expand-body" id="archHintDetails"></div>
+        </div>
+
+        <div class="arch-stage-wrap" id="archStageWrap">
+            <div class="arch-stage" id="archStage">
+                <canvas id="archCanvas"></canvas>
+                <div class="arch-overlay" id="archOverlay"></div>
+            </div>
+
+            <button type="button" class="studio-zoom-pill" id="archZoomPill" aria-label="Restablecer zoom">100% ⟲</button>
+
+            <aside class="arch-inspector" id="archInspector" aria-label="Inspector de componentes">
+                <div class="studio-layers-head">
+                    <strong>🏛️ Inspector PDF</strong>
+                    <button type="button" class="studio-mini-btn" id="archInspectorClose" aria-label="Cerrar inspector">✕</button>
+                </div>
+                <div class="arch-inspector-tabs" id="archInspectorTabs">
+                    <button type="button" class="arch-tab active" data-atab="all">Todos</button>
+                    <button type="button" class="arch-tab" data-atab="text">Texto</button>
+                    <button type="button" class="arch-tab" data-atab="image">Imág.</button>
+                    <button type="button" class="arch-tab" data-atab="comment">Notas</button>
+                </div>
+                <div class="arch-inspector-list" id="archInspectorList"></div>
+            </aside>
+        </div>
+
+        <div class="arch-sel-bar" id="archSelBar" style="display:none;"></div>
+
+        <div class="arch-toolbar" id="archToolbar" role="toolbar" aria-label="Herramientas de Modo Arquitecto">
+            <button type="button" class="studio-tool active" data-amode="all"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span><small>Todo</small></button>
+            <button type="button" class="studio-tool" data-amode="text"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span><small>Texto</small></button>
+            <button type="button" class="studio-tool" data-amode="image"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span><small>Imág.</small></button>
+            <button type="button" class="studio-tool" data-amode="comment"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><small>Notas</small></button>
+            <span class="arch-toolbar-sep" aria-hidden="true"></span>
+            <button type="button" class="studio-tool arch-add" data-amode="add_text"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h12v3"/><line x1="10" y1="4" x2="10" y2="18"/><line x1="18" y1="12" x2="18" y2="20"/><line x1="14" y1="16" x2="22" y2="16"/></svg></span><small>Nuevo txt</small></button>
+            <button type="button" class="studio-tool arch-add" data-amode="add_image"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="15" height="15" rx="2"/><line x1="19" y1="15" x2="19" y2="21"/><line x1="16" y1="18" x2="22" y2="18"/></svg></span><small>Imagen</small></button>
+            <button type="button" class="studio-tool arch-add" data-amode="add_comment"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6"/><line x1="18" y1="3" x2="18" y2="9"/><line x1="15" y1="6" x2="21" y2="6"/></svg></span><small>Nota</small></button>
+            <button type="button" class="studio-tool arch-add arch-patch-btn" data-amode="add_patch">
+                <span class="arch-svg-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke-dasharray="3 2.5"/><path d="M8 12h8"/><path d="M12 8v8"/></svg></span>
+                <small>Parche</small>
+            </button>
+            <button type="button" class="studio-tool arch-add" data-amode="run_ocr"><span class="tool-svg"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3"/><path d="M20 7V4h-3"/><path d="M4 17v3h3"/><path d="M20 17v3h-3"/><line x1="7" y1="10" x2="17" y2="10"/><line x1="7" y1="14" x2="14" y2="14"/></svg></span><small>OCR</small></button>
+        </div>
+
+        <input type="file" id="archImgInput" accept="image/*" hidden>
+        <input type="file" id="archReplaceImgInput" accept="image/*" hidden>
+    </div>
+
+    <!-- Submodal de edición de componente del Modo Arquitecto -->
+    <div class="modal studio-submodal" id="archEditModal" role="dialog" aria-modal="true" aria-label="Editar componente">
+        <div class="modal-content">
+            <h3 id="archEditTitle">Editar componente</h3>
+            <div id="archEditBody"></div>
+            <div class="modal-buttons">
+                <button type="button" class="btn btn-danger btn-sm" id="archEditDelete">🗑️ Borrar</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="archEditCancel">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" id="archEditApply">Aplicar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── ESTUDIO DE IMPRESIÓN PROFESIONAL ESTILO WORD + IMPRESORAS EN RED ── -->
+    <div class="print-modal" id="printModal" role="dialog" aria-modal="true" aria-label="Imprimir documento">
+        <div class="print-header">
+            <div class="print-header-left">
+                <button type="button" class="studio-icon-btn" id="printCloseBtn" aria-label="Cerrar impresión">✕</button>
+                <div class="print-title-wrap">
+                    <span class="print-brand">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        <span>Imprimir</span>
+                    </span>
+                    <span class="print-summary-badge" id="printSummaryBadge">Calculando...</span>
+                </div>
+            </div>
+            <button type="button" class="print-cta-btn" id="printSubmitBtn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Imprimir</span>
+            </button>
+        </div>
+
+        <div class="print-body">
+            <!-- Vista Previa en Tiempo Real de la Hoja -->
+            <section class="print-preview-pane" aria-label="Vista previa de impresión">
+                <div class="print-preview-stage">
+                    <canvas id="printPreviewCanvas"></canvas>
+                </div>
+                <div class="print-preview-nav">
+                    <button type="button" class="arch-nav-mini" id="printPrevSheetBtn" aria-label="Hoja anterior">‹</button>
+                    <span id="printSheetCounter">Hoja 1 / 1</span>
+                    <button type="button" class="arch-nav-mini" id="printNextSheetBtn" aria-label="Hoja siguiente">›</button>
+                </div>
+            </section>
+
+            <!-- Panel Completo estilo Microsoft Word -->
+            <section class="print-settings-pane" aria-label="Configuración de impresión">
+                <!-- 1. Impresoras en Red -->
+                <div class="print-card">
+                    <div class="print-card-head">
+                        <span>IMPRESORA EN RED WI-FI</span>
+                        <button type="button" class="print-scan-btn" id="printScanPrintersBtn">↻ Buscar red</button>
+                    </div>
+                    <div class="print-scan-status" id="printScanStatus">Buscando impresoras...</div>
+                    <div class="print-printer-list" id="printPrinterList"></div>
+                    <label class="print-check-row" id="printRawWrap" style="display:none;">
+                        <input type="checkbox" id="printRawToggle">
+                        <span>Envío directo por red TCP (puerto 9100, solo impresoras con soporte PDF nativo)</span>
+                    </label>
+                </div>
+
+                <!-- 2. Copias e Intercalado -->
+                <div class="print-card">
+                    <div class="print-card-head"><span>COPIAS E INTERCALADO</span></div>
+                    <div class="print-grid-2">
+                        <div class="print-field">
+                            <label>Copias</label>
+                            <div class="print-stepper">
+                                <button type="button" id="printCopiesMinus">−</button>
+                                <input type="number" id="printCopiesVal" value="1" min="1" max="99">
+                                <button type="button" id="printCopiesPlus">+</button>
+                            </div>
+                        </div>
+                        <div class="print-field">
+                            <label for="printCollate">Orden de copias</label>
+                            <select id="printCollate">
+                                <option value="1" selected>Intercaladas (1,2,3 · 1,2,3)</option>
+                                <option value="0">Sin intercalar (1,1 · 2,2)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Configuración de Páginas -->
+                <div class="print-card">
+                    <div class="print-card-head"><span>PÁGINAS Y DISPOSICIÓN</span></div>
+                    <div class="print-grid-2">
+                        <div class="print-field">
+                            <label for="printRangeMode">Páginas</label>
+                            <select id="printRangeMode">
+                                <option value="all" selected>Todas las páginas</option>
+                                <option value="selected">Solo seleccionadas</option>
+                                <option value="current">Solo página actual</option>
+                                <option value="odd">Solo impares (1, 3, 5...)</option>
+                                <option value="even">Solo pares (2, 4, 6...)</option>
+                                <option value="custom">Intervalo personalizado</option>
+                            </select>
+                        </div>
+                        <div class="print-field">
+                            <label for="printDuplex">Impresión a doble cara</label>
+                            <select id="printDuplex">
+                                <option value="none" selected>Una sola cara</option>
+                                <option value="long">Doble cara (voltear borde largo)</option>
+                                <option value="short">Doble cara (voltear borde corto)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="print-field" id="printCustomRangeWrap" style="display:none;margin-top:8px;">
+                        <label for="printCustomRange">Intervalo (ejemplo: 1-3, 5, 8-10)</label>
+                        <input type="text" id="printCustomRange" placeholder="1-3, 5">
+                    </div>
+
+                    <div class="print-grid-2" style="margin-top:8px;">
+                        <div class="print-field">
+                            <label for="printOrientation">Orientación</label>
+                            <select id="printOrientation">
+                                <option value="auto" selected>Automática</option>
+                                <option value="portrait">Vertical</option>
+                                <option value="landscape">Horizontal</option>
+                            </select>
+                        </div>
+                        <div class="print-field">
+                            <label for="printPaperSize">Tamaño de hoja</label>
+                            <select id="printPaperSize">
+                                <option value="letter" selected>Carta (8.5 × 11")</option>
+                                <option value="a4">A4 (210 × 297 mm)</option>
+                                <option value="legal">Oficio / Legal</option>
+                                <option value="a5">A5 (Medio oficio)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="print-grid-2" style="margin-top:8px;">
+                        <div class="print-field">
+                            <label for="printMargins">Márgenes</label>
+                            <select id="printMargins">
+                                <option value="normal" selected>Normales</option>
+                                <option value="narrow">Estrechos</option>
+                                <option value="wide">Anchos</option>
+                                <option value="none">Sin márgenes (0 mm)</option>
+                            </select>
+                        </div>
+                        <div class="print-field">
+                            <label for="printPagesPerSheet">Páginas por hoja</label>
+                            <select id="printPagesPerSheet">
+                                <option value="1" selected>1 página por hoja</option>
+                                <option value="2">2 páginas por hoja</option>
+                                <option value="4">4 páginas por hoja</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Color y Escala -->
+                <div class="print-card">
+                    <div class="print-card-head"><span>COLOR, ESCALA Y ACABADO</span></div>
+                    <div class="print-grid-2">
+                        <div class="print-field">
+                            <label for="printColorMode">Color</label>
+                            <select id="printColorMode">
+                                <option value="color" selected>Color original</option>
+                                <option value="grayscale">Escala de grises</option>
+                                <option value="bw">Blanco y Negro (Nítido)</option>
+                            </select>
+                        </div>
+                        <div class="print-field">
+                            <label for="printFitMode">Escala</label>
+                            <select id="printFitMode">
+                                <option value="fit" selected>Ajustar a la hoja</option>
+                                <option value="fill">Rellenar hoja</option>
+                                <option value="custom">Escala personalizada</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="print-field" id="printScaleWrap" style="display:none;margin-top:8px;">
+                        <label>Zoom de impresión: <strong id="printScaleVal">100%</strong></label>
+                        <input type="range" id="printScaleSlider" min="50" max="150" value="100">
+                    </div>
+                    <label class="print-check-row" style="margin-top:8px;">
+                        <input type="checkbox" id="printBorderToggle">
+                        <span>Imprimir marco fino alrededor de cada página (ideal para 2 o 4 por hoja)</span>
+                    </label>
+                </div>
+            </section>
+        </div>
+    </div>
+
     <script>
         window.__EENIGMA_BUILTIN_GESTURES__ = true;
     </script>
     <script src="./lib/pdfjs/pdf.min.js"></script>
     <script src="./lib/pdf-lib/pdf-lib.min.js"></script>
+    <script src="./js/turbo_wasm.js"></script>
+    <script src="./js/sound_fx.js"></script>
     <script src="./js/studio.js"></script>
+    <script src="./js/scanner.js"></script>
+    <script src="./js/architect.js"></script>
+    <script src="./js/printer.js"></script>
     <script src="./js/app.js"></script>
 </body>
 </html>
