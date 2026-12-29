@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/EEnigmaPDF_Launch_Banner_16x9.png" alt="EEnigmaPDF - Editor Profesional 100% Local para Android" width="100%" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/EEnigmaPDF_Launch_Banner_16x9.png" alt="EEnigmaPDF - Suite Profesional de Edición PDF 100% Local para Android" width="100%" />
 </p>
 
 <p align="center">
@@ -16,6 +16,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
+  <img src="https://img.shields.io/badge/Motor-Rust_WASM_+_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
   <img src="https://img.shields.io/badge/Licencia-Gratis_para_siempre-16A34A?style=for-the-badge" alt="Gratis para siempre" />
   <a href="https://paypal.me/EEnigmaCeroseis">
@@ -24,18 +25,58 @@
 </p>
 
 <p align="center">
-  <strong>Editor profesional de PDF para Android que trabaja 100% en tu dispositivo.</strong><br/>
-  Tus documentos nunca salen de tu teléfono. Sin nube · Sin spyware · Sin anuncios · Sin permisos invasivos.
+  <strong>Suite profesional de edición PDF 100% local para Android, impulsada por arquitectura híbrida nativa en Kotlin, Rust (WebAssembly) y PdfRenderer.</strong><br/>
+  Tus documentos jamás salen de tu dispositivo. Sin nube · Sin rastreadores · Sin anuncios · Sin suscripciones.
 </p>
 
 ---
 
-## ✨ Funciones principales
+## 🚀 Arquitectura y Rendimiento Turbo Híbrido
 
-- **Studio de edición PRO:** agrega texto profesional con múltiples tipografías, capas editables, pluma, pincel, líneas, flechas, figuras, escáner de texto y **zoom/desplazamiento táctil GPU fluido**.
-- **Navegador de páginas HD:** vistas grandes y completas, filtros por orientación, selección múltiple, reordenamiento, duplicado, rotación y extracción.
-- **Herramientas de edición:** firma digital, marca de agua (texto o imagen), numeración de páginas, filtros de escaneo, rotación libre y recorte visual en vivo.
-- **Gestión documental completa:** combinar/anexar PDFs, dividir individualmente o por rangos, comprimir, editar metadatos y convertir **Imágenes ↔ PDF**.
+**EEnigmaPDF** combina tecnologías nativas y web de alto desempeño para ofrecer fluidez de escritorio directamente en tu teléfono Android, sin depender de servidores externos:
+
+| Capa del sistema | Tecnología | Función principal |
+| :--- | :--- | :--- |
+| **Motor de renderizado PDF** | **Android `PdfRenderer` (C++ / PDFium)** | Renderizado y compresión de páginas en paralelo con mínimo consumo de RAM. |
+| **Aceleración de imagen** | **Rust → WebAssembly (`eenigma_turbo.wasm`)** | Detección de bordes Otsu + Hull convexo, homografía proyectiva 8×8 y filtros de escaneo a velocidad nativa. |
+| **Reconocimiento de texto (OCR)** | **Google ML Kit OCR (100% offline)** | Extracción local de texto editable en documentos escaneados e imágenes sin conexión. |
+| **Exportación vectorial híbrida** | **`pdf-lib` + `PDF.js`** | Conserva páginas vectoriales intactas y escribe comentarios nativos `/Annots`. |
+| **Núcleo Android y red local** | **Kotlin · `NsdManager` · `PrintManager`** | Apertura directa desde gestor de archivos, cámara HD y descubrimiento mDNS de impresoras Wi-Fi. |
+| **Experiencia táctil y sonora** | **HTML5 · CSS3 · JavaScript ES6+ · Web Audio API** | Interfaz ejecutiva fluida a 60 fps, memoria persistente en `IndexedDB` y sonidos psicoacústicos sintetizados. |
+
+---
+
+## ✨ Suite Completa de Herramientas
+
+### 🏛️ Modo Arquitecto (Edición Estructural de PDF)
+- Inspección y edición directa de **texto, imágenes, parches profesionales y comentarios/anotaciones nativas (`/Annots`)** en una o varias páginas.
+- **OCR automático sin conexión** cuando detecta páginas escaneadas sin texto incrustado.
+- Herramienta **Parche Pro** (Auto-papel, Blanco, Censura negra y Resaltado) con opacidad, bordes y esquinas ajustables.
+- Funciona en capa totalmente independiente del Modo Studio para evitar conflictos entre ediciones.
+
+### 🎨 Modo Studio Pro (Anotación y Dibujo Avanzado)
+- **Paletas profesionales ampliadas:** 18 tintas seleccionadas, 12 marcatextos neón y selector RGB libre.
+- **4 puntas reales de pluma** (*Bolígrafo, Caligrafía estilográfica, Plumón y Lápiz*) y **3 estilos de resaltador** (*Marcatextos multiply que no tapa el texto, Pincel suave y Subrayador recto automático*).
+- **Líneas, flechas y figuras avanzadas:** trazos sólidos, con guiones o puntos; flechas simples o dobles; rectángulos rectos o redondeados con relleno independiente.
+- **Redimensión desde las 4 esquinas** en todos los objetos (figuras, líneas, flechas, texto y trazos) + **zoom y desplazamiento táctil GPU fluido**.
+
+### 📷 Escáner Inteligente estilo Lens (100% Local)
+- Captura directa con cámara o galería en modo de **varias hojas por lote**.
+- **Detección automática de bordes** acelerada con Rust WASM, ajuste manual de las **4 esquinas con lupa de precisión 2.5×** y enderezado real por homografía proyectiva.
+- Filtros profesionales opcionales (*Original por defecto, Mágico sin sombras, Doc B/N, Grises y Pizarra*) + **OCR instantáneo** para leer y copiar texto de la hoja escaneada.
+
+### ✍️ Firma Digital y Marca de Agua Interactivas
+- Dibuja, importa o guarda tu firma con fondo transparente; al colocarla se recorta automáticamente el margen sobrante.
+- **Colocador visual táctil en pantalla completa:** mueve libremente tu firma o marca de agua única sobre la página y ajusta su tamaño desde sus **4 esquinas** antes de aplicarla.
+
+### 🖨️ Estudio de Impresión estilo Word + Wi-Fi
+- **Descubrimiento automático de impresoras en tu red Wi-Fi** (IPP / IPPS / TCP 9100) e integración nativa con Android `PrintManager`.
+- Vista previa en tiempo real con **1, 2 o 4 páginas por hoja**, tamaño de papel (Carta, A4, Legal, A5), orientación, márgenes, color / escala de grises / B&N, copias, rangos personalizados y marcos finos.
+
+### 📂 Gestión Documental y Productividad
+- **Abrir y compartir directo desde tu gestor de archivos** hacia EEnigmaPDF (con opción de *Abrir como nuevo* o *Anexar al actual*).
+- **Memoria persistente local (`IndexedDB`):** conserva automáticamente tu documento y tus avances aunque cambies de aplicación.
+- **Barra rápida de historial (Deshacer / Rehacer)** en pantalla principal, aviso inteligente de guardado antes de *Limpiar todo*, numeración de páginas, recorte visual, filtros por lote, rotación libre, división individual o por rangos, extracción, compresión, metadatos y conversión **Imágenes ↔ PDF**.
 
 ---
 
@@ -81,9 +122,9 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
 
 ---
 
-## ☕ Apoya el proyecto
+## ☕ Apoya el proyecto y envía tus sugerencias
 
-**EEnigmaPDF** es **100% gratis, sin anuncios y sin suscripciones**. Si esta app te ahorró tiempo y quieres apoyar para que el proyecto siga creciendo con nuevas herramientas, puedes invitarme un café vía **PayPal** o **Mercado Pago**:
+**EEnigmaPDF** es **100% gratis, sin anuncios y sin suscripciones**. Si esta aplicación te ahorró tiempo y deseas apoyar su desarrollo continuo, puedes invitarme un café vía **PayPal** o **Mercado Pago**, o escribirme tus recomendaciones a **[eded13000@gmail.com](mailto:eded13000@gmail.com?subject=Recomendaciones%20y%20Agradecimientos)**:
 
 <p align="center">
   <a href="https://paypal.me/EEnigmaCeroseis">
@@ -110,7 +151,7 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
       <a href="https://mpago.li/11P8o6i">
         <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/promo/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
       </a><br/>
-      También puedes aportar en este enlace:<br/>
+      También puedes aportar directamente desde este enlace:<br/>
       <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a><br/>
       <code>CLABE: 722969017491235854</code><br/>
       <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub>
@@ -121,6 +162,6 @@ Todo el material visual está disponible en la carpeta [`/promo`](./promo):
 ---
 
 <p align="center">
-  <em>"Control is an illusion." — Tú decides quién ve tus archivos.</em><br/>
-  ⚡ Desarrollado por <strong>Edwin Eduardo Platas Gómez</strong> « <strong>EEnigma06</strong> »
+  <em>«Control is an illusion.» — Tú decides quién ve tus archivos.</em><br/>
+  ⚡ Desarrollado por <strong>EDWIN EDUARDO PLATAS GOMEZ</strong> « <strong>EEnigma06</strong> »
 </p>
