@@ -24,6 +24,18 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/EEnigma06/EEnigmaPDF/releases/latest">
+    <img src="https://img.shields.io/github/downloads/EEnigma06/EEnigmaPDF/total?style=for-the-badge&label=Descargas_GitHub&color=F59E0B&logo=github&logoColor=0D0F14" alt="Total de descargas en GitHub" />
+  </a>
+  <a href="https://github.com/EEnigma06/EEnigmaPDF/releases/latest">
+    <img src="https://img.shields.io/github/v/release/EEnigma06/EEnigmaPDF?style=for-the-badge&label=Versi%C3%B3n&color=7C3AED&logo=android&logoColor=FFFFFF" alt="Última versión oficial" />
+  </a>
+  <a href="https://github.com/EEnigma06/EEnigmaPDF/stargazers">
+    <img src="https://img.shields.io/github/stars/EEnigma06/EEnigmaPDF?style=for-the-badge&label=Estrellas&color=EAB308&logo=github&logoColor=0D0F14" alt="Estrellas en GitHub" />
+  </a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Motor-Rust_WASM_+_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
