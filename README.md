@@ -52,6 +52,9 @@
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Motor-Rust_WASM_+_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
+  <a href="https://www.virustotal.com/gui/file/2a5a27d45e8062d68f9e9fd714a483221f1276a0cafc63741cf6c6fbdf72411e">
+    <img src="https://img.shields.io/badge/VirusTotal-0%2F57_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/57 Limpio" />
+  </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-16A34A?style=for-the-badge&logo=gnu&logoColor=FFFFFF" alt="Licencia GNU GPL-3.0" />
   </a>
@@ -173,9 +176,10 @@
 
 ---
 
-## ⚖️ Licencia y Propiedad Intelectual
+## ⚖️ Seguridad, Verificación y Licencia
 
-Este proyecto se distribuye bajo la licencia **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)**.  
+- **🛡️ Certificado de análisis VirusTotal (0/57 detecciones):** puedes comprobar la integridad y seguridad de `EEnigmaPDF.apk` (`v3.0.0-r2`) directamente en **[el reporte oficial de VirusTotal](https://www.virustotal.com/gui/file/2a5a27d45e8062d68f9e9fd714a483221f1276a0cafc63741cf6c6fbdf72411e)** (`SHA-256: 2a5a27d45e8062d68f9e9fd714a483221f1276a0cafc63741cf6c6fbdf72411e`).
+- **⚖️ Licencia oficial:** este proyecto se distribuye bajo la licencia **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)**.  
 Copyright © 2026 **EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)** — **EEnigmaPDF**.
 
 - Puedes usar, estudiar y compartir esta aplicación libremente y sin costo.
