@@ -15,6 +15,9 @@
   <a href="https://www.dropbox.com/scl/fo/850evxcxgip65quufg5zf/ABnnsCn-F2z8jyxGyiFCTfU?rlkey=z5onjpldvck46fkbpwui3ej4h&dl=0">
     <img src="https://img.shields.io/badge/Descargar_APK-Dropbox-0061FF?style=for-the-badge&logo=dropbox&logoColor=FFFFFF" alt="Descargar APK en Dropbox" />
   </a>
+  <a href="https://www.mediafire.com/folder/zx4xnbfyk3rur/EEnigmaPDF">
+    <img src="https://img.shields.io/badge/Descargar_APK-MediaFire-1299F3?style=for-the-badge&logo=mediafire&logoColor=FFFFFF" alt="Descargar APK en MediaFire" />
+  </a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/EEnigma06/EEnigmaPDF">
     <img src="https://img.shields.io/badge/Auto_actualizar-Obtainium-10B981?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Instalar y auto-actualizar con Obtainium" />
   </a>
