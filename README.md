@@ -15,13 +15,18 @@
   <a href="https://www.dropbox.com/scl/fo/850evxcxgip65quufg5zf/ABnnsCn-F2z8jyxGyiFCTfU?rlkey=z5onjpldvck46fkbpwui3ej4h&dl=0">
     <img src="https://img.shields.io/badge/Descargar_APK-Dropbox-0061FF?style=for-the-badge&logo=dropbox&logoColor=FFFFFF" alt="Descargar APK en Dropbox" />
   </a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/EEnigma06/EEnigmaPDF">
+    <img src="https://img.shields.io/badge/Auto_actualizar-Obtainium-10B981?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Instalar y auto-actualizar con Obtainium" />
+  </a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Motor-Rust_WASM_+_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
-  <img src="https://img.shields.io/badge/Licencia-Gratis_para_siempre-16A34A?style=for-the-badge" alt="Gratis para siempre" />
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/Licencia-GPL--3.0-16A34A?style=for-the-badge&logo=gnu&logoColor=FFFFFF" alt="Licencia GNU GPL-3.0" />
+  </a>
   <a href="https://paypal.me/EEnigmaCeroseis">
     <img src="https://img.shields.io/badge/Apoyar-PayPal-0070BA?style=for-the-badge&logo=paypal&logoColor=FFFFFF" alt="Apoyar vía PayPal" />
   </a>
@@ -137,6 +142,16 @@
     </td>
   </tr>
 </table>
+
+---
+
+## ⚖️ Licencia y Propiedad Intelectual
+
+Este proyecto se distribuye bajo la licencia **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)**.  
+Copyright © 2026 **EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)** — **EEnigmaPDF**.
+
+- Puedes usar, estudiar y compartir esta aplicación libremente y sin costo.
+- Cualquier redistribución o proyecto derivado **debe conservar los avisos de autoría originales y publicarse también bajo licencia libre GPL-3.0** (no está permitido apropiarse del código para cerrarlo o redistribuirlo como software propietario sin liberar las modificaciones). Consulta también el archivo **[NOTICE](./NOTICE)**.
 
 ---
 
