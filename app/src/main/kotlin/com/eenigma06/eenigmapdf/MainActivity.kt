@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -26,6 +27,7 @@ import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.Log
+import android.util.LruCache
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
@@ -137,9 +139,25 @@ class MainActivity : AppCompatActivity() {
     private val nativePdfUploadFiles = ConcurrentHashMap<String, File>()
     private val nativePdfUploadStreams = ConcurrentHashMap<String, FileOutputStream>()
 
+    // ── Caché LRU nativa (24 MB) de páginas rasterizadas por PDFium ──
+    private data class CachedPdfPage(val bytes: ByteArray, val width: Int, val height: Int)
+    private val nativePageCache = object : LruCache<String, CachedPdfPage>(24 * 1024) {
+        override fun sizeOf(key: String, value: CachedPdfPage): Int =
+            (value.bytes.size / 1024).coerceAtLeast(1)
+    }
+
+    private fun evictNativeCacheForSession(sessionId: String) {
+        val prefix = "$sessionId:"
+        val snap = nativePageCache.snapshot()
+        for (k in snap.keys) {
+            if (k.startsWith(prefix)) nativePageCache.remove(k)
+        }
+    }
+
     private fun openNativePdfFile(sessionId: String, file: File, deleteOnClose: Boolean): String {
         return runCatching {
             nativePdfSessions.remove(sessionId)?.closeQuietly()
+            evictNativeCacheForSession(sessionId)
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             val renderer = try {
                 PdfRenderer(pfd)
@@ -172,12 +190,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderNativePdfPageResponse(
+        sessionId: String,
         sess: NativePdfSession,
         pageIdx: Int,
         scale: Float,
         quality: Int
     ): WebResourceResponse? {
         return runCatching {
+            val cacheKey = "$sessionId:$pageIdx:${(scale * 100).toInt()}:$quality"
+            nativePageCache.get(cacheKey)?.let { hit ->
+                val hitHeaders = mapOf(
+                    "X-Page-Width" to hit.width.toString(),
+                    "X-Page-Height" to hit.height.toString(),
+                    "Cache-Control" to "private, max-age=600"
+                )
+                return WebResourceResponse(
+                    "image/jpeg",
+                    null,
+                    200,
+                    "OK",
+                    hitHeaders,
+                    ByteArrayInputStream(hit.bytes)
+                )
+            }
+
             var bmp: Bitmap? = null
             var outW = 1
             var outH = 1
@@ -204,10 +240,11 @@ class MainActivity : AppCompatActivity() {
             } finally {
                 rendered.recycle()
             }
+            nativePageCache.put(cacheKey, CachedPdfPage(bytes, outW, outH))
             val headers = mapOf(
                 "X-Page-Width" to outW.toString(),
                 "X-Page-Height" to outH.toString(),
-                "Cache-Control" to "no-store"
+                "Cache-Control" to "private, max-age=600"
             )
             WebResourceResponse(
                 "image/jpeg",
@@ -786,7 +823,11 @@ class MainActivity : AppCompatActivity() {
             }
 
             overScrollMode = View.OVER_SCROLL_NEVER
-            WebView.setWebContentsDebuggingEnabled(true)
+            val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            WebView.setWebContentsDebuggingEnabled(isDebuggable)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+            }
 
             // ══ PARCHE DEL TOOLTIP NATIVO ══
             setOnLongClickListener { true }
@@ -823,7 +864,7 @@ class MainActivity : AppCompatActivity() {
                             val quality = req.url.getQueryParameter("q")?.toIntOrNull()?.coerceIn(55, 95) ?: 84
                             val sess = nativePdfSessions[sid]
                             if (sess != null && pIdx >= 0) {
-                                return renderNativePdfPageResponse(sess, pIdx, scale, quality)
+                                return renderNativePdfPageResponse(sid, sess, pIdx, scale, quality)
                             }
                         }
                     }
@@ -1178,6 +1219,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun nativePdfClose(sessionId: String) {
             nativePdfSessions.remove(sessionId)?.closeQuietly()
+            evictNativeCacheForSession(sessionId)
             runCatching { nativePdfUploadStreams.remove(sessionId)?.close() }
             runCatching { nativePdfUploadFiles.remove(sessionId)?.delete() }
         }
@@ -1241,6 +1283,7 @@ class MainActivity : AppCompatActivity() {
         stopNetworkPrinterDiscovery()
         nativePdfSessions.values.forEach { it.closeQuietly() }
         nativePdfSessions.clear()
+        nativePageCache.evictAll()
         nativePdfUploadStreams.values.forEach { runCatching { it.close() } }
         nativePdfUploadStreams.clear()
         nativePdfUploadFiles.values.forEach { runCatching { it.delete() } }

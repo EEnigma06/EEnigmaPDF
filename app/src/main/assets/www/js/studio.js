@@ -89,6 +89,99 @@
     var pinchEndTs = 0;
     var emptyTapInfo = { ts: 0, x: 0, y: 0 };
 
+    /* ── Doble Búfer Offscreen + Planificador rAF para 60/120fps en Studio ── */
+    var bgCacheCanvas = null, bgCacheCtx = null;
+    var bgCacheReady = false, bgCacheAbove = [];
+    var drawRaf = 0, drawRafSel = false;
+
+    function clearStaticCache() {
+        bgCacheReady = false;
+        bgCacheAbove = [];
+        if (drawRaf) { cancelAnimationFrame(drawRaf); drawRaf = 0; }
+    }
+
+    function prepareStaticCache(activeLayerId) {
+        if (!state.baseImg || !state.w || !state.h) { bgCacheReady = false; return; }
+        if (!bgCacheCanvas) {
+            bgCacheCanvas = document.createElement('canvas');
+            bgCacheCtx = bgCacheCanvas.getContext('2d');
+        }
+        if (bgCacheCanvas.width !== state.w || bgCacheCanvas.height !== state.h) {
+            bgCacheCanvas.width = state.w;
+            bgCacheCanvas.height = state.h;
+        }
+        bgCacheCtx.clearRect(0, 0, state.w, state.h);
+        bgCacheCtx.drawImage(state.baseImg, 0, 0, state.w, state.h);
+        bgCacheAbove = [];
+        var seenActive = false;
+        for (var i = 0; i < state.layers.length; i++) {
+            var ly = state.layers[i];
+            if (ly.id === activeLayerId) { seenActive = true; continue; }
+            if (!seenActive) drawLayer(bgCacheCtx, ly);
+            else bgCacheAbove.push(ly);
+        }
+        bgCacheReady = true;
+    }
+
+    function drawSelectionChrome() {
+        if (!state.selectedId) return;
+        var sel = findLayer(state.selectedId);
+        if (!sel || sel.hidden) return;
+        var b = layerBounds(sel);
+        var invZoom = 1 / Math.sqrt(Math.max(1, view.scale));
+        ctx.save();
+        ctx.strokeStyle = sel.locked ? '#94a3b8' : '#f59e0b';
+        ctx.lineWidth = Math.max(1.8, (state.w / 340) * invZoom);
+        ctx.setLineDash([8 * invZoom, 5 * invZoom]);
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.setLineDash([]);
+        if (!sel.locked) {
+            var hr = Math.max(7, Math.min(16, (state.w / 62) * invZoom));
+            var handles = getCornerHandles(b);
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+            ctx.shadowBlur = 4 * invZoom;
+            for (var hi = 0; hi < handles.length; hi++) {
+                var hpt = handles[hi];
+                ctx.beginPath();
+                ctx.arc(hpt.x, hpt.y, hr, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.lineWidth = Math.max(2, 2.8 * invZoom);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(hpt.x, hpt.y, hr * 0.34, 0, Math.PI * 2);
+                ctx.fillStyle = '#0d0f14';
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+    }
+
+    function renderInteractiveFrame(includeSelection) {
+        if (!state.baseImg) return;
+        if (bgCacheReady && bgCacheCanvas && drag && drag.layer) {
+            ctx.clearRect(0, 0, state.w, state.h);
+            ctx.drawImage(bgCacheCanvas, 0, 0);
+            drawLayer(ctx, drag.layer);
+            for (var i = 0; i < bgCacheAbove.length; i++) drawLayer(ctx, bgCacheAbove[i]);
+            if (includeSelection) drawSelectionChrome();
+        } else {
+            renderCanvas(includeSelection);
+        }
+    }
+
+    function scheduleStudioDraw(includeSelection) {
+        drawRafSel = includeSelection;
+        if (drawRaf) return;
+        drawRaf = requestAnimationFrame(function () {
+            drawRaf = 0;
+            renderInteractiveFrame(drawRafSel);
+        });
+    }
+
     function stopViewMotion() {
         if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }
         if (inertiaRaf) { cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; }
@@ -551,43 +644,7 @@
         ctx.clearRect(0, 0, state.w, state.h);
         ctx.drawImage(state.baseImg, 0, 0, state.w, state.h);
         state.layers.forEach(function (ly) { drawLayer(ctx, ly); });
-
-        if (includeSelection && state.selectedId) {
-            var sel = findLayer(state.selectedId);
-            if (sel && !sel.hidden) {
-                var b = layerBounds(sel);
-                var invZoom = 1 / Math.sqrt(Math.max(1, view.scale));
-                ctx.save();
-                ctx.strokeStyle = sel.locked ? '#94a3b8' : '#f59e0b';
-                ctx.lineWidth = Math.max(1.8, (state.w / 340) * invZoom);
-                ctx.setLineDash([8 * invZoom, 5 * invZoom]);
-                ctx.strokeRect(b.x, b.y, b.w, b.h);
-                ctx.setLineDash([]);
-                if (!sel.locked) {
-                    var hr = Math.max(7, Math.min(16, (state.w / 62) * invZoom));
-                    var handles = getCornerHandles(b);
-                    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-                    ctx.shadowBlur = 4 * invZoom;
-                    for (var hi = 0; hi < handles.length; hi++) {
-                        var hpt = handles[hi];
-                        ctx.beginPath();
-                        ctx.arc(hpt.x, hpt.y, hr, 0, Math.PI * 2);
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fill();
-                        ctx.lineWidth = Math.max(2, 2.8 * invZoom);
-                        ctx.strokeStyle = '#f59e0b';
-                        ctx.stroke();
-
-                        ctx.beginPath();
-                        ctx.arc(hpt.x, hpt.y, hr * 0.34, 0, Math.PI * 2);
-                        ctx.fillStyle = '#0d0f14';
-                        ctx.fill();
-                    }
-                    ctx.shadowBlur = 0;
-                }
-                ctx.restore();
-            }
-        }
+        if (includeSelection) drawSelectionChrome();
     }
 
     function renderAll() {
@@ -615,13 +672,184 @@
         return map[ly.type] || 'Capa';
     }
 
+    function reorderLayerRelative(dragId, targetId, placeAboveVisual) {
+        if (!dragId || !targetId || dragId === targetId) return false;
+        var fromIdx = -1;
+        for (var i = 0; i < state.layers.length; i++) {
+            if (state.layers[i].id === dragId) { fromIdx = i; break; }
+        }
+        if (fromIdx < 0) return false;
+
+        pushUndo();
+        var item = state.layers.splice(fromIdx, 1)[0];
+        var targetIdx = -1;
+        for (var j = 0; j < state.layers.length; j++) {
+            if (state.layers[j].id === targetId) { targetIdx = j; break; }
+        }
+        if (targetIdx < 0) {
+            state.layers.splice(fromIdx, 0, item);
+            state.undoStack.pop();
+            return false;
+        }
+        // Lista visual invertida: arriba = frente (mayor índice en state.layers), abajo = atrás
+        var insertAt = placeAboveVisual ? (targetIdx + 1) : targetIdx;
+        state.layers.splice(insertAt, 0, item);
+        clearStaticCache();
+        renderAll();
+        syncUndoRedo();
+        vib(14);
+        return true;
+    }
+
+    function bindStudioLayerDrag(listEl) {
+        if (!listEl || listEl._dragBound) return;
+        listEl._dragBound = true;
+
+        var active = null;
+
+        function clearDropMarks() {
+            listEl.querySelectorAll('.drop-above, .drop-below').forEach(function (elM) {
+                elM.classList.remove('drop-above', 'drop-below');
+            });
+        }
+
+        function stopAutoScroll() {
+            if (active && active.autoScrollRaf) {
+                cancelAnimationFrame(active.autoScrollRaf);
+                active.autoScrollRaf = 0;
+            }
+        }
+
+        function updateDropTarget(clientY) {
+            if (!active) return;
+            var rows = listEl.querySelectorAll('.studio-layer-row');
+            var bestRow = null;
+            var bestDist = Infinity;
+            var placeAbove = true;
+
+            for (var i = 0; i < rows.length; i++) {
+                var rEl = rows[i];
+                if (rEl === active.rowEl) continue;
+                var rect = rEl.getBoundingClientRect();
+                var mid = rect.top + rect.height / 2;
+                var d = Math.abs(clientY - mid);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestRow = rEl;
+                    placeAbove = clientY < mid;
+                }
+            }
+            clearDropMarks();
+            if (bestRow) {
+                bestRow.classList.add(placeAbove ? 'drop-above' : 'drop-below');
+                active.targetId = bestRow.getAttribute('data-layer-id');
+                active.above = placeAbove;
+            } else {
+                active.targetId = null;
+            }
+        }
+
+        listEl.addEventListener('pointerdown', function (e) {
+            var handle = e.target.closest('.layer-drag-handle');
+            if (!handle) return;
+            var row = handle.closest('.studio-layer-row');
+            if (!row) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+
+            active = {
+                ptrId: e.pointerId,
+                dragId: row.getAttribute('data-layer-id'),
+                rowEl: row,
+                handleEl: handle,
+                startY: e.clientY,
+                lastY: e.clientY,
+                targetId: null,
+                above: true,
+                autoScrollRaf: 0
+            };
+            row.classList.add('layer-dragging');
+            vib(12);
+        });
+
+        listEl.addEventListener('pointermove', function (e) {
+            if (!active || e.pointerId !== active.ptrId) return;
+            e.preventDefault();
+            active.lastY = e.clientY;
+            var dy = e.clientY - active.startY;
+            active.rowEl.style.transform = 'translate3d(0,' + dy.toFixed(1) + 'px,0) scale(1.02)';
+            updateDropTarget(e.clientY);
+
+            var lRect = listEl.getBoundingClientRect();
+            var edgeZone = 38;
+            var speed = 0;
+            if (e.clientY < lRect.top + edgeZone) speed = -6;
+            else if (e.clientY > lRect.bottom - edgeZone) speed = 6;
+            if (speed !== 0 && !active.autoScrollRaf) {
+                (function scrollStep() {
+                    if (!active) return;
+                    var lr = listEl.getBoundingClientRect();
+                    var sp = 0;
+                    if (active.lastY < lr.top + edgeZone) sp = -6;
+                    else if (active.lastY > lr.bottom - edgeZone) sp = 6;
+                    if (sp === 0) { active.autoScrollRaf = 0; return; }
+                    listEl.scrollTop += sp;
+                    updateDropTarget(active.lastY);
+                    active.autoScrollRaf = requestAnimationFrame(scrollStep);
+                })();
+            }
+        });
+
+        function finishDrag(e, cancelled) {
+            if (!active || e.pointerId !== active.ptrId) return;
+            stopAutoScroll();
+            try {
+                if (active.handleEl && active.handleEl.hasPointerCapture && active.handleEl.hasPointerCapture(e.pointerId)) {
+                    active.handleEl.releasePointerCapture(e.pointerId);
+                }
+            } catch (err) {}
+            active.rowEl.classList.remove('layer-dragging');
+            active.rowEl.style.transform = '';
+            clearDropMarks();
+            var dId = active.dragId, tId = active.targetId, ab = active.above;
+            active = null;
+            if (!cancelled && tId && tId !== dId) {
+                reorderLayerRelative(dId, tId, ab);
+            }
+        }
+
+        listEl.addEventListener('pointerup', function (e) { finishDrag(e, false); });
+        listEl.addEventListener('pointercancel', function (e) { finishDrag(e, true); });
+    }
+
     function renderLayersPanel() {
         if (!layersList) return;
+        bindStudioLayerDrag(layersList);
         layersList.innerHTML = '';
+
+        if (state.layers.length > 1) {
+            var hint = document.createElement('div');
+            hint.className = 'arch-drag-hint';
+            hint.textContent = 'Arrastra ≡ arriba o abajo para cambiar el orden';
+            layersList.appendChild(hint);
+        }
+
+        var gripSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="19" y2="17"/></svg>';
+
         for (var i = state.layers.length - 1; i >= 0; i--) {
             (function (ly, idx) {
                 var row = document.createElement('div');
-                row.className = 'layer-row' + (ly.id === state.selectedId ? ' selected' : '');
+                row.className = 'layer-row studio-layer-row' + (ly.id === state.selectedId ? ' selected' : '') + (ly.hidden ? ' is-hidden' : '');
+                row.setAttribute('data-layer-id', ly.id);
+
+                var grip = document.createElement('button');
+                grip.type = 'button';
+                grip.className = 'layer-drag-handle';
+                grip.setAttribute('aria-label', 'Arrastrar capa');
+                grip.title = 'Arrastra para mover esta capa';
+                grip.innerHTML = gripSvg;
+                row.appendChild(grip);
 
                 var name = document.createElement('span');
                 name.className = 'layer-row-name';
@@ -1179,6 +1407,7 @@
                     origBounds: layerBounds(activeSel),
                     startedAt: Date.now()
                 };
+                prepareStaticCache(activeSel.id);
                 vib(10);
                 return;
             }
@@ -1214,6 +1443,7 @@
                     origBounds: layerBounds(cur),
                     startedAt: Date.now()
                 };
+                prepareStaticCache(cur.id);
                 return;
             }
             var hit = hitTest(pt);
@@ -1231,6 +1461,7 @@
                 if (!hit.locked) {
                     pushUndo();
                     drag = { mode: 'move', layer: hit, sx: pt.x, sy: pt.y, orig: JSON.parse(JSON.stringify(hit)), startedAt: Date.now() };
+                    prepareStaticCache(hit.id);
                 }
                 renderAll();
                 return;
@@ -1278,6 +1509,7 @@
             };
             state.layers.push(pathLy); state.selectedId = pathLy.id;
             drag = { mode: 'draw-path', layer: pathLy, startedAt: Date.now() };
+            prepareStaticCache(pathLy.id);
         } else {
             var shLy = {
                 id: nextId(),
@@ -1294,8 +1526,9 @@
             };
             state.layers.push(shLy); state.selectedId = shLy.id;
             drag = { mode: 'draw-shape', layer: shLy, startedAt: Date.now() };
+            prepareStaticCache(shLy.id);
         }
-        renderCanvas(false);
+        renderInteractiveFrame(false);
     }
 
     function onPointerMove(e) {
@@ -1366,10 +1599,10 @@
             } else {
                 ly.points.push(pt);
             }
-            renderCanvas(false);
+            scheduleStudioDraw(false);
         } else if (drag.mode === 'draw-shape') {
             ly.x2 = pt.x; ly.y2 = pt.y;
-            renderCanvas(false);
+            scheduleStudioDraw(false);
         } else if (drag.mode === 'move') {
             var dx = pt.x - drag.sx, dy = pt.y - drag.sy;
             if (ly.type === 'text') { ly.x = drag.orig.x + dx; ly.y = drag.orig.y + dy; }
@@ -1379,7 +1612,7 @@
                 ly.x1 = drag.orig.x1 + dx; ly.y1 = drag.orig.y1 + dy;
                 ly.x2 = drag.orig.x2 + dx; ly.y2 = drag.orig.y2 + dy;
             }
-            renderCanvas(true);
+            scheduleStudioDraw(true);
         } else if (drag.mode === 'resize') {
             var ob = drag.origBounds || layerBounds(drag.orig);
             var hId = drag.handle || 'se';
@@ -1437,7 +1670,7 @@
                 if (drag.orig.y1 <= drag.orig.y2) { ly.y1 = nTop; ly.y2 = nBottom; }
                 else { ly.y1 = nBottom; ly.y2 = nTop; }
             }
-            renderCanvas(true);
+            scheduleStudioDraw(true);
         }
     }
 
@@ -1488,6 +1721,7 @@
         }
 
         if (!drag) return;
+        clearStaticCache();
         if (drag.mode === 'draw-shape') {
             var ly = drag.layer;
             if (Math.hypot(ly.x2 - ly.x1, ly.y2 - ly.y1) < 6) {
@@ -1883,6 +2117,8 @@
 
     function close() {
         stopViewMotion();
+        clearStaticCache();
+        if (bgCacheCanvas) { bgCacheCanvas.width = 1; bgCacheCanvas.height = 1; }
         state.ocrBusy = false;
         pinchState = null; panState = null; drag = null; pendingTextTap = null;
         resetView(false);

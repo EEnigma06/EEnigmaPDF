@@ -274,7 +274,7 @@
     }
 
     function isItemVisibleInTool(it, tool) {
-        if (it.deleted) return false;
+        if (it.deleted || it.hidden) return false;
         if (tool === 'all' || isPlacementTool(tool)) return true;
         if (tool === 'text') return it.kind === 'text';
         if (tool === 'image') return it.kind === 'image';
@@ -283,7 +283,7 @@
     }
 
     function isItemInteractiveInTool(it, tool) {
-        if (it.deleted) return false;
+        if (it.deleted || it.hidden) return false;
         if (isPlacementTool(tool)) return false; // En modo inserción, los toques van limpios a la página
         if (tool === 'all') return true;
         return it.kind === tool;
@@ -714,8 +714,102 @@
         g.closePath();
     }
 
+    /* ── Captura sincrónica de píxeles reales para imágenes originales del PDF ── */
+    function ensureOriginalImageCaptured(it) {
+        if (!it || it.kind !== 'image' || !it.isOriginal) return;
+        if (!state.baseCanvas) return;
+        if (!it.dataUrl) {
+            var ox = it.origX != null ? it.origX : it.x;
+            var oy = it.origY != null ? it.origY : it.y;
+            var ow = it.origW != null ? it.origW : it.w;
+            var oh = it.origH != null ? it.origH : it.h;
+            var sx = Math.max(0, Math.floor(ox * state.width));
+            var sy = Math.max(0, Math.floor(oy * state.height));
+            var sw = Math.max(4, Math.min(state.width - sx, Math.ceil(ow * state.width)));
+            var sh = Math.max(4, Math.min(state.height - sy, Math.ceil(oh * state.height)));
+            var c = document.createElement('canvas');
+            c.width = sw;
+            c.height = sh;
+            c.getContext('2d').drawImage(state.baseCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+            it.dataUrl = c.toDataURL('image/png');
+            // Caché sincrónica en memoria (dibuja inmediatamente sin parpadeo al arrastrar)
+            it._imgEl = c;
+            it._imgEl._src = it.dataUrl;
+        }
+    }
+
+    /* ── Gestión de Capas: Visibilidad (Ojo) y Orden Z (Al frente / Atrás / Subir / Bajar) ── */
+    function toggleItemVisibility(id) {
+        var it = findItem(id);
+        if (!it || it.deleted) return;
+        if (it.kind === 'image' && it.isOriginal && !it.dataUrl) {
+            ensureOriginalImageCaptured(it);
+        }
+        it.hidden = !it.hidden;
+        if (it.hidden && state.selectedId === id) {
+            state.selectedId = null;
+        }
+        pushHistory();
+        renderAll();
+        vibrate(10);
+        toast(it.hidden ? 'Capa oculta' : 'Capa visible', 'info');
+    }
+
+    function moveItemLayer(id, dir) {
+        var idx = -1;
+        for (var i = 0; i < state.items.length; i++) {
+            if (state.items[i].id === id) { idx = i; break; }
+        }
+        if (idx < 0) return;
+        var it = state.items[idx];
+        var nextIdx = idx;
+        if (dir === 'front') nextIdx = state.items.length - 1;
+        else if (dir === 'back') nextIdx = 0;
+        else if (dir === 'up') nextIdx = Math.min(state.items.length - 1, idx + 1);
+        else if (dir === 'down') nextIdx = Math.max(0, idx - 1);
+
+        if (nextIdx === idx) {
+            toast(dir === 'front' || dir === 'up' ? 'Esta capa ya está al frente' : 'Esta capa ya está atrás', 'info');
+            return;
+        }
+        // Si se mueve al frente una imagen/texto original del PDF, se captura para respetar su nuevo orden Z
+        if (it.isOriginal) {
+            if (it.kind === 'image') ensureOriginalImageCaptured(it);
+            it.modified = true;
+        }
+        state.items.splice(idx, 1);
+        state.items.splice(nextIdx, 0, it);
+        pushHistory();
+        renderAll();
+        vibrate(10);
+        var msg = dir === 'front' ? 'Capa traída al frente'
+            : dir === 'back' ? 'Capa enviada atrás'
+            : dir === 'up' ? 'Capa subida un nivel'
+            : 'Capa bajada un nivel';
+        toast(msg, 'info');
+    }
+
+    function drawOriginalMask(g, W, H, it) {
+        if (!it.isOriginal || it.kind === 'comment') return;
+        if (!(it.modified || it.deleted || it.hidden)) return;
+        var maskCol = it.bgColor || sampleBackgroundHex(it.origX, it.origY, it.origW, it.origH);
+        it.bgColor = maskCol;
+        g.save();
+        g.fillStyle = maskCol;
+        if (it.kind === 'text') {
+            var padX = Math.max(2, W * 0.003);
+            var padY = Math.max(2, H * 0.002);
+            g.fillRect(it.origX * W - padX, it.origY * H - padY, it.origW * W + padX * 2, it.origH * H + padY * 2);
+        } else if (it.kind === 'image') {
+            g.fillRect(it.origX * W - 2, it.origY * H - 2, it.origW * W + 4, it.origH * H + 4);
+        }
+        g.restore();
+    }
+
     function drawItemOnContext(g, W, H, it) {
-        if (it.kind === 'patch' && !it.deleted) {
+        if (it.deleted || it.hidden) return;
+
+        if (it.kind === 'patch') {
             g.save();
             g.globalAlpha = it.opacity != null ? it.opacity : 1;
             var px = it.x * W, py = it.y * H, pw = it.w * W, ph = it.h * H;
@@ -735,17 +829,6 @@
         }
 
         if (it.kind === 'text') {
-            if (it.isOriginal && (it.modified || it.deleted)) {
-                var maskCol = it.bgColor || sampleBackgroundHex(it.origX, it.origY, it.origW, it.origH);
-                it.bgColor = maskCol;
-                g.save();
-                g.fillStyle = maskCol;
-                var padX = Math.max(2, W * 0.003);
-                var padY = Math.max(2, H * 0.002);
-                g.fillRect(it.origX * W - padX, it.origY * H - padY, it.origW * W + padX * 2, it.origH * H + padY * 2);
-                g.restore();
-            }
-            if (it.deleted) return;
             if (!it.isOriginal || it.modified) {
                 g.save();
                 var tx = it.x * W;
@@ -763,15 +846,9 @@
         }
 
         if (it.kind === 'image') {
-            if (it.isOriginal && (it.modified || it.deleted)) {
-                var iMask = it.bgColor || sampleBackgroundHex(it.origX, it.origY, it.origW, it.origH);
-                it.bgColor = iMask;
-                g.save();
-                g.fillStyle = iMask;
-                g.fillRect(it.origX * W - 2, it.origY * H - 2, it.origW * W + 4, it.origH * H + 4);
-                g.restore();
+            if (it.isOriginal && it.modified && !it.dataUrl) {
+                ensureOriginalImageCaptured(it);
             }
-            if (it.deleted) return;
             if (it.dataUrl) {
                 var cacheImg = it._imgEl;
                 if (!cacheImg || cacheImg._src !== it.dataUrl) {
@@ -781,7 +858,8 @@
                     cacheImg.src = it.dataUrl;
                     it._imgEl = cacheImg;
                 }
-                if (cacheImg.complete && cacheImg.naturalWidth > 0) {
+                var isReady = (cacheImg instanceof HTMLCanvasElement) || (cacheImg.complete && cacheImg.naturalWidth > 0);
+                if (isReady) {
                     g.save();
                     g.globalAlpha = it.opacity != null ? it.opacity : 1;
                     g.drawImage(cacheImg, it.x * W, it.y * H, it.w * W, it.h * H);
@@ -799,11 +877,13 @@
         g.clearRect(0, 0, state.width, state.height);
         g.drawImage(state.baseCanvas, 0, 0);
 
+        // Pasada 1: máscaras limpias sobre elementos originales movidos, ocultos o eliminados
         state.items.forEach(function (it) {
-            if (it.kind === 'patch' || it.kind === 'image') drawItemOnContext(g, state.width, state.height, it);
+            drawOriginalMask(g, state.width, state.height, it);
         });
+        // Pasada 2: dibujado en orden Z estricto (del fondo al frente según el orden de capas)
         state.items.forEach(function (it) {
-            if (it.kind === 'text') drawItemOnContext(g, state.width, state.height, it);
+            if (it.kind !== 'comment') drawItemOnContext(g, state.width, state.height, it);
         });
     }
 
@@ -862,6 +942,11 @@
 
         var html = '<span class="arch-sel-label">' + label + '</span><div class="arch-sel-btns">';
         html += '<button type="button" class="arch-sel-btn primary" data-selact="edit">✏️ Editar</button>';
+        if (it.kind !== 'comment') {
+            html += '<button type="button" class="arch-sel-btn" data-selact="front" title="Traer al frente">⬆ Frente</button>';
+            html += '<button type="button" class="arch-sel-btn" data-selact="back" title="Enviar atrás">⬇ Atrás</button>';
+        }
+        html += '<button type="button" class="arch-sel-btn" data-selact="hide" title="Ocultar capa">👁 Ocultar</button>';
         if (it.kind === 'image') {
             html += '<button type="button" class="arch-sel-btn" data-selact="replace">🔄 Reemplazar</button>';
             html += '<button type="button" class="arch-sel-btn" data-selact="extract">💾 Extraer</button>';
@@ -876,6 +961,9 @@
                 var act = btn.getAttribute('data-selact');
                 vibrate(10);
                 if (act === 'edit') openItemEditor(it.id);
+                else if (act === 'front') moveItemLayer(it.id, 'front');
+                else if (act === 'back') moveItemLayer(it.id, 'back');
+                else if (act === 'hide') toggleItemVisibility(it.id);
                 else if (act === 'replace' && dom.replaceImgInput) dom.replaceImgInput.click();
                 else if (act === 'extract') extractRegionPng(it);
                 else if (act === 'delete') {
@@ -899,53 +987,256 @@
         dom.inspectorCount.textContent = String(active);
     }
 
+    function reorderItemRelative(dragId, targetId, placeAboveVisual) {
+        if (!dragId || !targetId || dragId === targetId) return false;
+        var fromIdx = -1;
+        for (var i = 0; i < state.items.length; i++) {
+            if (state.items[i].id === dragId) { fromIdx = i; break; }
+        }
+        if (fromIdx < 0) return false;
+        var item = state.items[fromIdx];
+
+        state.items.splice(fromIdx, 1);
+
+        var targetIdx = -1;
+        for (var j = 0; j < state.items.length; j++) {
+            if (state.items[j].id === targetId) { targetIdx = j; break; }
+        }
+        if (targetIdx < 0) {
+            state.items.splice(fromIdx, 0, item);
+            return false;
+        }
+        // En la lista visual: arriba = frente (mayor índice en state.items), abajo = fondo (menor índice)
+        var insertAt = placeAboveVisual ? (targetIdx + 1) : targetIdx;
+        state.items.splice(insertAt, 0, item);
+
+        if (item.isOriginal) {
+            if (item.kind === 'image') ensureOriginalImageCaptured(item);
+            item.modified = true;
+        }
+        pushHistory();
+        renderAll();
+        vibrate(14);
+        toast('Orden de capas actualizado', 'info');
+        return true;
+    }
+
+    function bindLayerTouchDrag(listEl) {
+        if (!listEl || listEl._dragBound) return;
+        listEl._dragBound = true;
+
+        var active = null; // { ptrId, dragId, rowEl, handleEl, startY, targetId, above, autoScrollRaf }
+
+        function clearDropMarks() {
+            listEl.querySelectorAll('.drop-above, .drop-below').forEach(function (elM) {
+                elM.classList.remove('drop-above', 'drop-below');
+            });
+        }
+
+        function stopAutoScroll() {
+            if (active && active.autoScrollRaf) {
+                cancelAnimationFrame(active.autoScrollRaf);
+                active.autoScrollRaf = 0;
+            }
+        }
+
+        function updateDropTarget(clientY) {
+            if (!active) return;
+            var rows = listEl.querySelectorAll('.arch-layer-row');
+            var bestRow = null;
+            var bestDist = Infinity;
+            var placeAbove = true;
+
+            for (var i = 0; i < rows.length; i++) {
+                var rEl = rows[i];
+                if (rEl === active.rowEl) continue;
+                var rect = rEl.getBoundingClientRect();
+                var mid = rect.top + rect.height / 2;
+                var d = Math.abs(clientY - mid);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestRow = rEl;
+                    placeAbove = clientY < mid;
+                }
+            }
+            clearDropMarks();
+            if (bestRow) {
+                bestRow.classList.add(placeAbove ? 'drop-above' : 'drop-below');
+                active.targetId = bestRow.getAttribute('data-insp-id');
+                active.above = placeAbove;
+            } else {
+                active.targetId = null;
+            }
+        }
+
+        listEl.addEventListener('pointerdown', function (e) {
+            var handle = e.target.closest('.layer-drag-handle');
+            if (!handle) return;
+            var row = handle.closest('.arch-layer-row');
+            if (!row) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+
+            active = {
+                ptrId: e.pointerId,
+                dragId: row.getAttribute('data-insp-id'),
+                rowEl: row,
+                handleEl: handle,
+                startY: e.clientY,
+                lastY: e.clientY,
+                targetId: null,
+                above: true,
+                autoScrollRaf: 0
+            };
+            row.classList.add('layer-dragging');
+            vibrate(12);
+        });
+
+        listEl.addEventListener('pointermove', function (e) {
+            if (!active || e.pointerId !== active.ptrId) return;
+            e.preventDefault();
+            active.lastY = e.clientY;
+            var dy = e.clientY - active.startY;
+            active.rowEl.style.transform = 'translate3d(0,' + dy.toFixed(1) + 'px,0) scale(1.02)';
+            updateDropTarget(e.clientY);
+
+            // Auto-scroll suave si el dedo se acerca al borde superior o inferior de la lista
+            var lRect = listEl.getBoundingClientRect();
+            var edgeZone = 38;
+            var speed = 0;
+            if (e.clientY < lRect.top + edgeZone) speed = -6;
+            else if (e.clientY > lRect.bottom - edgeZone) speed = 6;
+            if (speed !== 0 && !active.autoScrollRaf) {
+                (function scrollStep() {
+                    if (!active) return;
+                    var lr = listEl.getBoundingClientRect();
+                    var sp = 0;
+                    if (active.lastY < lr.top + edgeZone) sp = -6;
+                    else if (active.lastY > lr.bottom - edgeZone) sp = 6;
+                    if (sp === 0) { active.autoScrollRaf = 0; return; }
+                    listEl.scrollTop += sp;
+                    updateDropTarget(active.lastY);
+                    active.autoScrollRaf = requestAnimationFrame(scrollStep);
+                })();
+            }
+        });
+
+        function finishDrag(e, cancelled) {
+            if (!active || e.pointerId !== active.ptrId) return;
+            stopAutoScroll();
+            try {
+                if (active.handleEl && active.handleEl.hasPointerCapture && active.handleEl.hasPointerCapture(e.pointerId)) {
+                    active.handleEl.releasePointerCapture(e.pointerId);
+                }
+            } catch (err) {}
+            active.rowEl.classList.remove('layer-dragging');
+            active.rowEl.style.transform = '';
+            clearDropMarks();
+            var dId = active.dragId, tId = active.targetId, ab = active.above;
+            active = null;
+            if (!cancelled && tId && tId !== dId) {
+                reorderItemRelative(dId, tId, ab);
+            }
+        }
+
+        listEl.addEventListener('pointerup', function (e) { finishDrag(e, false); });
+        listEl.addEventListener('pointercancel', function (e) { finishDrag(e, true); });
+    }
+
     function renderInspector() {
         if (!dom.inspectorList) return;
+        bindLayerTouchDrag(dom.inspectorList);
+
+        // Mostrar capas de arriba (frente) hacia abajo (fondo), igual que en Modo Studio
         var filtered = state.items.filter(function (it) {
             if (it.deleted) return false;
             if (state.inspectorTab === 'all') return true;
             if (state.inspectorTab === 'text') return it.kind === 'text' || it.kind === 'patch';
             return it.kind === state.inspectorTab;
-        });
+        }).slice().reverse();
 
         if (filtered.length === 0) {
             dom.inspectorList.innerHTML =
-                '<div class="arch-empty-list">No hay elementos en esta categoría.<br>Usa la barra inferior para añadir texto, imágenes, parches o comentarios.</div>';
+                '<div class="arch-empty-list">No hay capas en esta categoría.<br>Usa la barra inferior para añadir texto, imágenes, parches o comentarios.</div>';
             return;
         }
 
-        var html = '';
-        filtered.forEach(function (it) {
-            var icon = it.kind === 'text' ? '📝' : (it.kind === 'image' ? '🖼️' : (it.kind === 'comment' ? '💬' : '⬚'));
-            var title = it.kind === 'text'
-                ? (it.text || '(Vacío)').slice(0, 42)
+        var gripSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="19" y2="17"/></svg>';
+        var eyeOnSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        var eyeOffSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+        var html = '<div class="arch-drag-hint">Arrastra ≡ arriba o abajo para cambiar el orden</div>';
+        filtered.forEach(function (it, posInFiltered) {
+            var icon = it.kind === 'text' ? 'T' : (it.kind === 'image' ? '🖼' : (it.kind === 'comment' ? '💬' : '⬚'));
+            var rawTitle = it.kind === 'text'
+                ? (it.text || '(Vacío)')
                 : it.kind === 'comment'
-                    ? ((it.author || 'Nota') + ': ' + (it.contents || '(Sin texto)')).slice(0, 44)
-                    : (it.label || 'Elemento');
-            var badge = it.isNew ? '<span class="arch-tag new">Nuevo</span>'
-                : (it.modified ? '<span class="arch-tag mod">Editado</span>' : '<span class="arch-tag orig">PDF</span>');
+                    ? ((it.author || 'Nota') + ': ' + (it.contents || '(Sin texto)'))
+                    : (it.label || 'Capa');
+            var title = String(rawTitle).replace(/\s+/g, ' ').slice(0, 26);
+            var isTop = posInFiltered === 0;
+            var isBottom = posInFiltered === filtered.length - 1;
+
             html +=
-                '<div class="arch-insp-row' + (it.id === state.selectedId ? ' selected' : '') + '" data-insp-id="' + esc(it.id) + '">' +
-                '<div class="arch-insp-main"><span class="arch-insp-ico">' + icon + '</span>' +
-                '<div class="arch-insp-txt"><strong>' + esc(title) + '</strong>' + badge + '</div></div>' +
-                '<button type="button" class="arch-insp-btn" data-insp-edit="' + esc(it.id) + '">Editar</button>' +
+                '<div class="layer-row arch-layer-row' + (it.id === state.selectedId ? ' selected' : '') + (it.hidden ? ' is-hidden' : '') + '" data-insp-id="' + esc(it.id) + '">' +
+                    '<button type="button" class="layer-drag-handle" title="Arrastra para mover esta capa" aria-label="Arrastrar capa">' + gripSvg + '</button>' +
+                    '<button type="button" class="layer-row-btn' + (it.hidden ? ' off' : '') + '" data-insp-eye="' + esc(it.id) + '" title="' + (it.hidden ? 'Mostrar capa' : 'Ocultar capa') + '" aria-label="Visibilidad">' + (it.hidden ? eyeOffSvg : eyeOnSvg) + '</button>' +
+                    '<span class="layer-row-name" title="' + esc(rawTitle) + '"><span class="arch-mini-ico">' + icon + '</span> ' + esc(title) + '</span>' +
+                    '<button type="button" class="layer-row-btn" data-insp-edit="' + esc(it.id) + '" title="Editar" aria-label="Editar">✎</button>' +
+                    '<button type="button" class="layer-row-btn" data-insp-move="up" data-insp-target="' + esc(it.id) + '" title="Subir capa"' + (isTop ? ' disabled' : '') + '>▲</button>' +
+                    '<button type="button" class="layer-row-btn" data-insp-move="down" data-insp-target="' + esc(it.id) + '" title="Bajar capa"' + (isBottom ? ' disabled' : '') + '>▼</button>' +
+                    '<button type="button" class="layer-row-btn danger" data-insp-del="' + esc(it.id) + '" title="Eliminar" aria-label="Eliminar">🗑</button>' +
                 '</div>';
         });
+
+        // Fila fija inferior igual que en Modo Studio
+        html += '<div class="layer-row base"><span style="width:24px;text-align:center;">📄</span><span class="layer-row-name">Fondo PDF (Pág. ' + (state.pageIndex + 1) + ')</span><span style="font-size:0.75em;">🔒</span></div>';
         dom.inspectorList.innerHTML = html;
 
-        dom.inspectorList.querySelectorAll('[data-insp-id]').forEach(function (row) {
+        dom.inspectorList.querySelectorAll('.arch-layer-row').forEach(function (row) {
             row.addEventListener('click', function () {
                 var id = row.getAttribute('data-insp-id');
+                var it = findItem(id);
+                if (it && it.hidden) {
+                    toast('Esta capa está oculta · toca el ojo para volver a verla', 'info');
+                    return;
+                }
                 state.selectedId = id;
                 if (state.activeTool !== 'all') setActiveTool('all');
                 else { renderOverlay(); renderSelectionBar(); }
                 renderInspector();
             });
         });
+        dom.inspectorList.querySelectorAll('[data-insp-eye]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                toggleItemVisibility(btn.getAttribute('data-insp-eye'));
+            });
+        });
+        dom.inspectorList.querySelectorAll('[data-insp-move]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                moveItemLayer(btn.getAttribute('data-insp-target'), btn.getAttribute('data-insp-move'));
+            });
+        });
         dom.inspectorList.querySelectorAll('[data-insp-edit]').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 e.stopPropagation();
                 openItemEditor(btn.getAttribute('data-insp-edit'));
+            });
+        });
+        dom.inspectorList.querySelectorAll('[data-insp-del]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var did = btn.getAttribute('data-insp-del');
+                var target = findItem(did);
+                if (!target) return;
+                target.deleted = true;
+                if (state.selectedId === did) state.selectedId = null;
+                pushHistory();
+                renderAll();
+                toast('Capa eliminada', 'info');
             });
         });
     }
@@ -1083,6 +1374,7 @@
 
             dom.editApply.textContent = 'Aplicar';
             dom.editApply.onclick = function () {
+                if (it.isOriginal && !it.dataUrl) ensureOriginalImageCaptured(it);
                 it.opacity = (parseInt(el('aeImgOp').value, 10) || 100) / 100;
                 it.modified = true;
                 pushHistory();
@@ -1141,15 +1433,18 @@
     }
 
     function extractRegionPng(it) {
-        if (!state.baseCanvas) return;
-        var c = document.createElement('canvas');
-        var sx = Math.max(0, Math.floor(it.x * state.width));
-        var sy = Math.max(0, Math.floor(it.y * state.height));
-        var sw = Math.max(8, Math.floor(it.w * state.width));
-        var sh = Math.max(8, Math.floor(it.h * state.height));
-        c.width = sw; c.height = sh;
-        c.getContext('2d').drawImage(state.baseCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
-        var url = c.toDataURL('image/png');
+        if (!state.baseCanvas && !it.dataUrl) return;
+        var url = it.dataUrl;
+        if (!url) {
+            var c = document.createElement('canvas');
+            var sx = Math.max(0, Math.floor((it.origX != null ? it.origX : it.x) * state.width));
+            var sy = Math.max(0, Math.floor((it.origY != null ? it.origY : it.y) * state.height));
+            var sw = Math.max(8, Math.floor((it.origW != null ? it.origW : it.w) * state.width));
+            var sh = Math.max(8, Math.floor((it.origH != null ? it.origH : it.h) * state.height));
+            c.width = sw; c.height = sh;
+            c.getContext('2d').drawImage(state.baseCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+            url = c.toDataURL('image/png');
+        }
         var b64 = url.split(',')[1];
         if (window.EEnigmaBridge && window.EEnigmaBridge.saveBase64Pdf) {
             window.EEnigmaBridge.saveBase64Pdf(b64, 'imagen_extraida_p' + (state.pageIndex + 1) + '.png');
@@ -1236,6 +1531,7 @@
                 var rit = findItem(rid);
                 var boxDom = dom.overlay.querySelector('[data-arch-id="' + rid + '"]');
                 if (rit && isItemInteractiveInTool(rit, state.activeTool)) {
+                    if (rit.kind === 'image' && rit.isOriginal && !rit.dataUrl) ensureOriginalImageCaptured(rit);
                     state.drag = {
                         type: 'resize', item: rit, domEl: boxDom,
                         startNorm: clientToNorm(pt.clientX, pt.clientY),
@@ -1252,11 +1548,13 @@
                 var id = box.getAttribute('data-arch-id');
                 var it = findItem(id);
                 if (!it || !isItemInteractiveInTool(it, state.activeTool)) return;
+                if (it.kind === 'image' && it.isOriginal && !it.dataUrl) ensureOriginalImageCaptured(it);
                 if (state.selectedId !== id) {
                     state.selectedId = id;
-                    renderOverlay();
+                    // Actualiza selección in-place sin destruir el nodo tocado durante touchstart
+                    dom.overlay.querySelectorAll('.selected').forEach(function (elSel) { elSel.classList.remove('selected'); });
+                    box.classList.add('selected');
                     renderSelectionBar();
-                    box = dom.overlay.querySelector('[data-arch-id="' + id + '"]');
                 }
                 state.drag = {
                     type: 'move', item: it, domEl: box,
@@ -1311,6 +1609,9 @@
             state.drag.moved = true;
 
             var it = state.drag.item;
+            if (it.kind === 'image' && it.isOriginal && !it.dataUrl) {
+                ensureOriginalImageCaptured(it);
+            }
             if (state.drag.type === 'move') {
                 it.x = Math.max(0, Math.min(0.96, state.drag.origX + dx));
                 it.y = Math.max(0, Math.min(0.96, state.drag.origY + dy));
@@ -1342,6 +1643,8 @@
                     pushHistory();
                     renderAll();
                 } else {
+                    renderOverlay();
+                    renderSelectionBar();
                     var now = Date.now();
                     if (d.item.kind === 'comment' || (lastTapId === d.item.id && (now - lastTapTime) < 420)) {
                         openItemEditor(d.item.id);
@@ -1451,7 +1754,7 @@
         var updatedUrl = outCanvas.toDataURL('image/jpeg', 0.94);
 
         var updatedAnnotations = cleanItems
-            .filter(function (it) { return it.kind === 'comment' && !it.deleted && (it.contents || (it.replies && it.replies.length)); })
+            .filter(function (it) { return it.kind === 'comment' && !it.deleted && !it.hidden && (it.contents || (it.replies && it.replies.length)); })
             .map(function (c) {
                 var fullText = c.contents || '';
                 if (c.replies && c.replies.length) {
@@ -1469,7 +1772,7 @@
             });
 
         var hasVisualEdits = cleanItems.some(function (it) {
-            return it.kind !== 'comment' && (it.modified || it.isNew || it.deleted);
+            return it.kind !== 'comment' && (it.modified || it.isNew || it.deleted || it.hidden);
         });
 
         // Conserva intactas las capas de Studio (page.layers) sin mezclarlas
@@ -1571,11 +1874,27 @@
             return pdfDoc.embedFont(sf).then(function (f) { fontMap[key] = f; return f; });
         }
 
+        // Pasada 1: máscaras de elementos originales movidos, ocultos o eliminados
+        items.forEach(function (it) {
+            if (!it.isOriginal || it.kind === 'comment') return;
+            if (!(it.modified || it.deleted || it.hidden)) return;
+            var mr = hexToRgb01(it.bgColor || '#ffffff');
+            var pad = it.kind === 'text' ? 1.5 : 1;
+            pdfPage.drawRectangle({
+                x: it.origX * pw - pad,
+                y: (1 - it.origY - it.origH) * ph - pad,
+                width: it.origW * pw + pad * 2,
+                height: it.origH * ph + pad * 2,
+                color: PDFLib.rgb(mr[0], mr[1], mr[2])
+            });
+        });
+
+        // Pasada 2: renderizado en orden Z exacto de las capas visibles
         var chain = Promise.resolve();
         items.forEach(function (it) {
-            if (it.kind === 'comment') return;
+            if (it.kind === 'comment' || it.deleted || it.hidden) return;
             chain = chain.then(function () {
-                if (it.kind === 'patch' && !it.deleted) {
+                if (it.kind === 'patch') {
                     var pr = hexToRgb01(it.color || '#ffffff');
                     var opts = {
                         x: it.x * pw,
@@ -1594,17 +1913,7 @@
                     return;
                 }
                 if (it.kind === 'image') {
-                    if (it.isOriginal && (it.modified || it.deleted)) {
-                        var imr = hexToRgb01(it.bgColor || '#ffffff');
-                        pdfPage.drawRectangle({
-                            x: it.origX * pw - 1,
-                            y: (1 - it.origY - it.origH) * ph - 1,
-                            width: it.origW * pw + 2,
-                            height: it.origH * ph + 2,
-                            color: PDFLib.rgb(imr[0], imr[1], imr[2])
-                        });
-                    }
-                    if (it.deleted || !it.dataUrl) return;
+                    if (!it.dataUrl) return;
                     var isPng = it.dataUrl.indexOf('image/png') >= 0;
                     var rawB64 = it.dataUrl.split(',')[1];
                     var bin = atob(rawB64);
@@ -1622,17 +1931,7 @@
                     });
                 }
                 if (it.kind === 'text') {
-                    if (it.isOriginal && (it.modified || it.deleted)) {
-                        var tr = hexToRgb01(it.bgColor || '#ffffff');
-                        pdfPage.drawRectangle({
-                            x: it.origX * pw - 1.5,
-                            y: (1 - it.origY - it.origH) * ph - 1.5,
-                            width: it.origW * pw + 3,
-                            height: it.origH * ph + 3,
-                            color: PDFLib.rgb(tr[0], tr[1], tr[2])
-                        });
-                    }
-                    if (it.deleted || (it.isOriginal && !it.modified)) return;
+                    if (it.isOriginal && !it.modified) return;
                     return getFont(it.fontFamily || 'sans-serif', !!it.bold, !!it.italic).then(function (font) {
                         var fSize = Math.max(6, (it.fontSize || 24) * (pw / Math.max(1, page.width || 1000)));
                         var tc = hexToRgb01(it.color || '#111827');

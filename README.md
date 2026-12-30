@@ -88,12 +88,24 @@
 ## ✨ Suite Completa de Herramientas
 
 ### 🏛️ Modo Arquitecto (Edición Estructural de PDF)
-- Inspección y edición directa de **texto, imágenes, parches profesionales y comentarios/anotaciones nativas (`/Annots`)** en una o varias páginas.
+- Inspección y edición directa de **texto, imágenes (con captura instantánea de píxeles originales), parches profesionales y comentarios/anotaciones nativas (`/Annots`)** en una o varias páginas.
+- **Gestor de capas estilo Studio con arrastre táctil (`≡`):** reordena capas arrastrándolas con el dedo arriba o abajo, mueve al frente/atrás con orden Z real y activa/desactiva cualquier capa con el botón de ojo.
 - **OCR automático sin conexión** cuando detecta páginas escaneadas sin texto incrustado.
 - Herramienta **Parche Pro** (Auto-papel, Blanco, Censura negra y Resaltado) con opacidad, bordes y esquinas ajustables.
 - Funciona en capa totalmente independiente del Modo Studio para evitar conflictos entre ediciones.
 
+### 🧠 Modo Diagrama Pro (Mapas Mentales y Diagramas de Flujo)
+- **Lienzo vectorial infinito a 60 fps** (Pointer Capture, guías láser magnéticas de alineación, minimapa interactivo en vivo y 6 estilos de hoja).
+- **14 formas profesionales** (Mapa Mental, Flujo ISO, Base de Datos, Documento, Subproceso, Nube, Contenedor/Grupo), **8 plantillas ejecutivas**, **5 algoritmos de auto-ordenamiento** y **generador rápido desde texto**.
+- **Selección individual o en conjunto:** marco de selección múltiple, movimiento y redimensionamiento fluido desde las **4 esquinas** tanto de un objeto como de bloques completos, además de alineación y distribución grupal.
+- **Estudio de conectores («Vincular»):** elige origen, destino, 5 tipos de ruta (*Curva, Ortogonal 90°, Codo L, Recta, Arco*), 5 tipos de puntas (*→, ↔, ●→, ◆→, —*), grosor, color sincronizado y etiquetas con vista previa en vivo.
+- **Exportación directa** a página **PDF HD (2400 px)**, **PNG HD**, **SVG vectorial** o **proyecto editable `.json`**.
+
+### 📖 Visor Sofisticado de Lectura (Apertura Instantánea)
+- Al compartir o abrir un PDF directamente con EEnigmaPDF, se abre en un **visor de lectura inmersivo** con modo continuo o página individual, ventana deslizante de memoria para libros extensos, filtros visuales (*Papel, Sepia, Noche*), miniaturas, salto rápido de página, OCR/copiado, impresión Wi-Fi y botón directo **«Editar»** para entrar al estudio completo.
+
 ### 🎨 Modo Studio Pro (Anotación y Dibujo Avanzado)
+- **Doble búfer *offscreen* a 60/120 fps** para trazos y movimiento sin retraso + **reordenamiento táctil de capas arrastrando con el dedo (`≡`)**.
 - **Paletas profesionales ampliadas:** 18 tintas seleccionadas, 12 marcatextos neón y selector RGB libre.
 - **4 puntas reales de pluma** (*Bolígrafo, Caligrafía estilográfica, Plumón y Lápiz*) y **3 estilos de resaltador** (*Marcatextos multiply que no tapa el texto, Pincel suave y Subrayador recto automático*).
 - **Líneas, flechas y figuras avanzadas:** trazos sólidos, con guiones o puntos; flechas simples o dobles; rectángulos rectos o redondeados con relleno independiente.

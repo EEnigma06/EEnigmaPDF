@@ -142,6 +142,13 @@
                         <strong>Página en Blanco</strong>
                         <small>Lisa, rayada o cuadrícula</small>
                     </button>
+                    <button type="button" class="empty-pro-card wide diagram" id="emptyDiagramBtn">
+                        <span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="16" width="6" height="5" rx="1.5"/><rect x="16" y="16" width="6" height="5" rx="1.5"/><path d="M12 7v4"/><path d="M5 16v-3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/></svg></span>
+                        <span class="epc-wide-text">
+                            <strong>Mapa Mental / Diagrama</strong>
+                            <small>Flujos, esquemas, plantillas y generador desde texto</small>
+                        </span>
+                    </button>
                 </div>
             </div>
         </main>
@@ -245,6 +252,10 @@
             <span class="smi-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>
             <span class="smi-text"><strong>Página en Blanco</strong><small>Lisa, rayada o cuadrícula</small></span>
         </button>
+        <button type="button" class="side-menu-item" role="menuitem" id="btnCreateDiagram">
+            <span class="smi-icon accent"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="16" width="6" height="5" rx="1.5"/><rect x="16" y="16" width="6" height="5" rx="1.5"/><path d="M12 7v4"/><path d="M5 16v-3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/></svg></span>
+            <span class="smi-text"><strong>Mapa Mental / Diagrama</strong><small>Flujos, plantillas y generador rápido</small></span>
+        </button>
         <div class="side-menu-divider"></div>
         <div class="side-menu-group">Exportar e imprimir</div>
         <button type="button" class="side-menu-item" role="menuitem" id="btnDocInfo" disabled>
@@ -290,6 +301,10 @@
         <button type="button" class="side-menu-item" role="menuitem" id="toolArchitect" disabled>
             <span class="smi-icon accent"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>
             <span class="smi-text"><strong>Modo Arquitecto</strong><small>Texto, imágenes, parches y comentarios</small></span>
+        </button>
+        <button type="button" class="side-menu-item" role="menuitem" id="toolDiagram">
+            <span class="smi-icon accent"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="16" width="6" height="5" rx="1.5"/><rect x="16" y="16" width="6" height="5" rx="1.5"/><path d="M12 7v4"/><path d="M5 16v-3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/></svg></span>
+            <span class="smi-text"><strong>Modo Diagrama</strong><small>Mapas mentales, flujos y esquemas pro</small></span>
         </button>
         <div class="side-menu-divider"></div>
         <div class="side-menu-group">Contenido y apariencia</div>
@@ -979,6 +994,293 @@
         </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════════
+         VISOR SOFISTICADO DE LECTURA (activado automáticamente al compartir PDF)
+         ═══════════════════════════════════════════════════════════════════════ -->
+    <div id="sophisticatedReader" class="sr-overlay sr-mode-scroll sr-filter-original" aria-hidden="true" role="dialog" aria-label="Visor de lectura EEnigmaPDF">
+        <div class="sr-progress-track" aria-hidden="true">
+            <div class="sr-progress-bar" id="srReadProgressBar"></div>
+        </div>
+
+        <header class="sr-header" id="srHeader">
+            <div class="sr-header-left">
+                <button type="button" class="sr-icon-btn sr-back-btn" id="srCloseBtn" aria-label="Ir a pantalla principal de edición" title="Ir a pantalla principal">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <img src="./img/eenigmapdf-mark.png" alt="" class="sr-brand-mark" draggable="false" />
+                <div class="sr-title-group">
+                    <div class="sr-doc-title" id="srDocTitle">Documento.pdf</div>
+                    <div class="sr-doc-sub" id="srDocSub">Lectura continua · Pág. 1 de 1</div>
+                </div>
+            </div>
+            <div class="sr-header-right">
+                <button type="button" class="sr-edit-cta" id="srEditModeBtn" aria-label="Entrar al modo de edición de la pantalla principal">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span>Editar</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="sr-floating-pill" id="srFloatingPill" aria-live="polite">1 / 1</div>
+
+        <main class="sr-stage" id="srStage">
+            <div class="sr-pages-wrap" id="srPagesWrap"></div>
+        </main>
+
+        <button type="button" class="sr-single-nav sr-single-prev" id="srSinglePrev" aria-label="Página anterior">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button type="button" class="sr-single-nav sr-single-next" id="srSingleNext" aria-label="Página siguiente">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <!-- Cajón deslizante de miniaturas e Ir a página -->
+        <section class="sr-thumbs-drawer" id="srThumbsDrawer" aria-label="Navegador rápido de páginas">
+            <div class="sr-thumbs-head">
+                <div class="sr-jump-wrap">
+                    <label for="srJumpInput">Ir a pág.</label>
+                    <input type="number" id="srJumpInput" class="sr-jump-input" min="1" inputmode="numeric" placeholder="1" />
+                    <button type="button" class="sr-jump-go" id="srJumpGoBtn">Ir</button>
+                </div>
+                <button type="button" class="sr-thumbs-close" id="srThumbsCloseBtn" aria-label="Cerrar miniaturas">✕</button>
+            </div>
+            <div class="sr-thumbs-track" id="srThumbsTrack"></div>
+        </section>
+
+        <!-- Dock flotante inferior de lectura -->
+        <nav class="sr-dock" id="srDock" aria-label="Controles del visor de lectura">
+            <button type="button" class="sr-dock-btn" id="srThumbsBtn" aria-label="Miniaturas e ir a página">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span>Págs</span>
+            </button>
+            <button type="button" class="sr-dock-btn" id="srModeBtn" aria-label="Cambiar modo continuo o página individual">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/></svg>
+                <span>Continuo</span>
+            </button>
+            <div class="sr-zoom-group" role="group" aria-label="Zoom de lectura">
+                <button type="button" class="sr-zoom-btn" id="srZoomOutBtn" aria-label="Alejar">−</button>
+                <button type="button" class="sr-zoom-val" id="srZoomResetBtn" aria-label="Restablecer zoom"><span id="srZoomLabel">100%</span></button>
+                <button type="button" class="sr-zoom-btn" id="srZoomInBtn" aria-label="Acercar">+</button>
+            </div>
+            <button type="button" class="sr-dock-btn" id="srFilterBtn" aria-label="Cambiar filtro visual Papel, Sepia o Noche">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+                <span>Papel</span>
+            </button>
+            <button type="button" class="sr-dock-btn" id="srTextBtn" aria-label="Extraer o copiar texto con OCR">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                <span>Texto</span>
+            </button>
+            <button type="button" class="sr-dock-btn" id="srPrintBtn" aria-label="Imprimir en red Wi-Fi">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Imprimir</span>
+            </button>
+            <button type="button" class="sr-dock-btn" id="srShareBtn" aria-label="Compartir documento PDF">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span>Enviar</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════
+         MODO DIAGRAMA PRO — ESTUDIO DE MAPAS MENTALES Y DIAGRAMAS DE FLUJO
+         ═══════════════════════════════════════════════════════════════════════ -->
+    <div id="diagramOverlay" class="dg-overlay" aria-hidden="true" role="dialog" aria-label="Modo Diagrama Pro — Mapas mentales y diagramas de flujo">
+        <header class="dg-header">
+            <div class="dg-header-left">
+                <button type="button" class="dg-icon-btn" id="dgCloseBtn" aria-label="Salir de Modo Diagrama">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="dg-head-titles">
+                    <button type="button" class="dg-title-btn" id="dgTitleBtn" title="Toca para renombrar diagrama">Mapa Mental Pro</button>
+                    <div class="dg-head-sub" id="dgStatusBadge">0 nodos · 0 enlaces</div>
+                </div>
+            </div>
+            <div class="dg-header-right">
+                <button type="button" class="dg-icon-btn" id="dgUndoBtn" aria-label="Deshacer" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                </button>
+                <button type="button" class="dg-icon-btn" id="dgRedoBtn" aria-label="Rehacer" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+                </button>
+                <button type="button" class="dg-icon-btn" id="dgExportMenuBtn" aria-label="Exportar o guardar proyecto" title="Exportar PNG, SVG, PDF o Proyecto">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </button>
+                <button type="button" class="dg-apply-btn" id="dgApplyPdfBtn">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>Al PDF</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Barra ejecutiva de herramientas vectoriales -->
+        <div class="dg-quickbar" role="toolbar" aria-label="Herramientas de diagrama profesional">
+            <button type="button" class="dg-tool-pill" id="dgSelectModeBtn" title="Seleccionar varios objetos (marco o toque múltiple)">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2" stroke-dasharray="3 2.5"/><path d="M14 14l7 3-3 1-1 3-3-7z"/></svg>
+                <span>Selección</span>
+            </button>
+            <button type="button" class="dg-tool-pill accent" id="dgAddBranchBtn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 12h3a3 3 0 0 0 3-3V6"/><path d="M12 12a3 3 0 0 1 3 3v3"/></svg>
+                <span>Rama</span>
+            </button>
+            <button type="button" class="dg-tool-pill" id="dgAddShapeBtn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><polygon points="17 3 21 11 13 11"/><circle cx="7" cy="17" r="4"/><path d="M17 14v6"/><path d="M14 17h6"/></svg>
+                <span>Formas</span>
+            </button>
+            <button type="button" class="dg-tool-pill" id="dgConnectToolBtn" title="Vincular dos objetos con conector personalizado">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.2 16.5C11 13 13 11 16.8 7.5"/><polyline points="13 6 17 6 17 10"/></svg>
+                <span>Vincular</span>
+            </button>
+            <button type="button" class="dg-tool-pill magic" id="dgTextGenBtn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Desde texto</span>
+            </button>
+            <button type="button" class="dg-tool-pill" id="dgAutoLayoutBtn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4"/><path d="M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/></svg>
+                <span>Ordenar</span>
+            </button>
+            <button type="button" class="dg-tool-pill" id="dgTemplatesBtn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                <span>Plantillas</span>
+            </button>
+            <button type="button" class="dg-tool-pill" id="dgSearchBtn">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span>Buscar</span>
+            </button>
+        </div>
+
+        <!-- Banner contextual de selección múltiple -->
+        <div class="dg-multi-bar" id="dgMultiBar" style="display:none;">
+            <span class="dg-multi-info" id="dgMultiInfo">Selección múltiple · Arrastra un marco o toca objetos</span>
+            <div class="dg-multi-btns">
+                <button type="button" id="dgSelectAllBtn">Todos</button>
+                <button type="button" id="dgAlignGroupBtn">Alinear</button>
+                <button type="button" class="primary" id="dgExitMultiBtn">Listo</button>
+            </div>
+        </div>
+
+        <!-- Banner contextual de modo conexión -->
+        <div class="dg-connect-hint" id="dgConnectHint" style="display:none;">
+            <span>Toca el nodo destino para trazar un enlace inteligente</span>
+            <button type="button" id="dgCancelConnectBtn">Cancelar</button>
+        </div>
+
+        <!-- Lienzo infinito vectorial SVG con guías láser, menú flotante y minimapa -->
+        <main class="dg-stage" id="dgStage">
+            <svg id="dgSvg" class="dg-svg" width="100%" height="100%">
+                <defs id="dgDefs">
+                    <pattern id="dgGridPat" width="32" height="32" patternUnits="userSpaceOnUse">
+                        <path id="dgGridPath" d="M 32 0 L 0 0 0 32" fill="none" stroke="#CBD5E1" stroke-width="1"/>
+                    </pattern>
+                    <pattern id="dgDotsPat" width="24" height="24" patternUnits="userSpaceOnUse">
+                        <circle id="dgDotsCircle" cx="2" cy="2" r="1.35" fill="#CBD5E1"/>
+                    </pattern>
+                    <filter id="dgShadow" x="-16%" y="-16%" width="132%" height="148%">
+                        <feDropShadow dx="0" dy="3.5" stdDeviation="4.5" flood-color="#000000" flood-opacity="0.18"/>
+                    </filter>
+                    <marker id="dgArrowEnd" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+                        <path id="dgArrowEndPath" d="M 1 1 L 11 6 L 1 11 z" fill="#334155"/>
+                    </marker>
+                    <marker id="dgArrowStart" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+                        <path id="dgArrowStartPath" d="M 11 1 L 1 6 L 11 11 z" fill="#334155"/>
+                    </marker>
+                    <marker id="dgArrowSel" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+                        <path d="M 1 1 L 11 6 L 1 11 z" fill="#F59E0B"/>
+                    </marker>
+                    <marker id="dgArrowStartSel" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+                        <path d="M 11 1 L 1 6 L 11 11 z" fill="#F59E0B"/>
+                    </marker>
+                </defs>
+                <rect id="dgGridRect" width="100%" height="100%" fill="url(#dgDotsPat)"/>
+                <g id="dgViewport">
+                    <g id="dgGroupsLayer"></g>
+                    <g id="dgEdgesLayer"></g>
+                    <g id="dgNodesLayer"></g>
+                    <g id="dgGuidesLayer"></g>
+                    <g id="dgHandlesLayer"></g>
+                    <g id="dgMarqueeLayer"></g>
+                </g>
+            </svg>
+
+            <!-- HUD flotante de dimensiones al redimensionar desde las 4 esquinas -->
+            <div class="dg-size-badge" id="dgSizeBadge" style="display:none;"></div>
+
+            <!-- Barra flotante contextual sobre el nodo o conjunto seleccionado -->
+            <div class="dg-quick-float" id="dgQuickFloat" style="display:none;" role="toolbar" aria-label="Acciones rápidas">
+                <button type="button" data-qf="branch" data-qf-scope="single" title="Añadir rama hija" aria-label="Añadir rama hija">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+                <button type="button" data-qf="connect" data-qf-scope="single" title="Conectar con flecha" aria-label="Conectar con flecha">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </button>
+                <button type="button" data-qf="edit" data-qf-scope="single" title="Editar texto y subtítulo" aria-label="Editar texto y subtítulo">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                </button>
+                <button type="button" data-qf="linkSelected" data-qf-scope="multi" title="Vincular objetos seleccionados" aria-label="Vincular objetos seleccionados" style="display:none;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.2 16.5C11 13 13 11 16.8 7.5"/><polyline points="13 6 17 6 17 10"/></svg>
+                </button>
+                <button type="button" data-qf="align" data-qf-scope="multi" title="Alinear y distribuir conjunto" aria-label="Alinear y distribuir conjunto" style="display:none;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="4" x2="4" y2="20"/><rect x="8" y="6" width="12" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/></svg>
+                </button>
+                <button type="button" class="qf-accent" data-qf="style" title="Inspector de diseño y capas" aria-label="Inspector de diseño y capas">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                </button>
+                <button type="button" data-qf="dup" title="Duplicar selección" aria-label="Duplicar selección">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+                <button type="button" class="qf-danger" data-qf="del" title="Eliminar selección" aria-label="Eliminar selección">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+            </div>
+
+            <!-- Minimapa interactivo en vivo -->
+            <div class="dg-minimap-wrap" id="dgMinimapWrap" title="Toca para encuadrar todo el diagrama">
+                <svg id="dgMinimapSvg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"></svg>
+                <span class="dg-minimap-lbl">Vista general</span>
+            </div>
+        </main>
+
+        <!-- Inspector profesional con 3 pestañas (Diseño / Contenido / Capas) -->
+        <section class="dg-inspector" id="dgInspector" aria-label="Inspector profesional de propiedades">
+            <div class="dg-inspector-head">
+                <span class="dg-inspector-title" id="dgInspectorTitle">Propiedades</span>
+                <div class="dg-insp-tabs" id="dgInspTabs" role="tablist">
+                    <button type="button" class="dg-tab-btn active" data-tab="style" role="tab">Diseño</button>
+                    <button type="button" class="dg-tab-btn" data-tab="content" role="tab">Contenido</button>
+                    <button type="button" class="dg-tab-btn" data-tab="arrange" role="tab">Capas</button>
+                </div>
+                <button type="button" class="dg-inspector-close" id="dgInspectorClose" aria-label="Ocultar inspector">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+            </div>
+            <div class="dg-inspector-body" id="dgInspectorBody"></div>
+        </section>
+
+        <!-- Dock inferior de lienzo, escala y vista -->
+        <footer class="dg-dock">
+            <div class="dg-zoom-box">
+                <button type="button" id="dgZoomOutBtn" aria-label="Alejar">−</button>
+                <button type="button" id="dgFitBtn" aria-label="Encuadrar diagrama"><span id="dgZoomLabel">100%</span></button>
+                <button type="button" id="dgZoomInBtn" aria-label="Acercar">+</button>
+            </div>
+            <button type="button" class="dg-dock-chip active" id="dgSnapBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Imán</span>
+            </button>
+            <button type="button" class="dg-dock-chip" id="dgOrientBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/></svg>
+                <span>Horiz.</span>
+            </button>
+            <button type="button" class="dg-dock-chip" id="dgThemeBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/></svg>
+                <span>Puntos</span>
+            </button>
+            <button type="button" class="dg-dock-chip active" id="dgMinimapBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                <span>Mapa</span>
+            </button>
+        </footer>
+    </div>
+
     <script>
         window.__EENIGMA_BUILTIN_GESTURES__ = true;
     </script>
@@ -990,6 +1292,8 @@
     <script src="./js/scanner.js"></script>
     <script src="./js/architect.js"></script>
     <script src="./js/printer.js"></script>
+    <script src="./js/reader.js"></script>
+    <script src="./js/diagram.js"></script>
     <script src="./js/app.js"></script>
 </body>
 </html>

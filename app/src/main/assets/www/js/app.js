@@ -147,6 +147,8 @@
     var btnScanDoc = el('btnScanDoc');
     var btnImagesPdf = el('btnImagesPdf');
     var btnBlankPage = el('btnBlankPage');
+    var btnCreateDiagram = el('btnCreateDiagram');
+    var toolDiagram = el('toolDiagram');
     var btnDocInfo = el('btnDocInfo');
     var btnPdfToImages = el('btnPdfToImages');
     var saveBtn = el('saveBtn');
@@ -2800,6 +2802,7 @@
                 '<button type="button" class="empty-pro-card accent" id="emptyScanDocBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span><strong>Escanear Hoja</strong><small>Cámara · 4 esquinas · OCR</small></button>' +
                 '<button type="button" class="empty-pro-card" id="emptyImagesBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span><strong>Imágenes a PDF</strong><small>Convertir fotos a hojas</small></button>' +
                 '<button type="button" class="empty-pro-card" id="emptyBlankBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span><strong>Página en Blanco</strong><small>Lisa, rayada o cuadrícula</small></button>' +
+                '<button type="button" class="empty-pro-card wide diagram" id="emptyDiagramBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="16" width="6" height="5" rx="1.5"/><rect x="16" y="16" width="6" height="5" rx="1.5"/><path d="M12 7v4"/><path d="M5 16v-3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/></svg></span><span class="epc-wide-text"><strong>Mapa Mental / Diagrama</strong><small>Flujos, esquemas, plantillas y generador desde texto</small></span></button>' +
                 '</div></div>';
             bindEmptyButtons();
             return;
@@ -2887,12 +2890,16 @@
     }
 
     function bindEmptyButtons() {
-        var b1 = el('emptyLoadPdfBtn'), b2 = el('emptyImagesBtn'), b3 = el('emptyBlankBtn'), b4 = el('emptyScanDocBtn');
+        var b1 = el('emptyLoadPdfBtn'), b2 = el('emptyImagesBtn'), b3 = el('emptyBlankBtn'), b4 = el('emptyScanDocBtn'), b5 = el('emptyDiagramBtn');
         if (b1) b1.addEventListener('click', function () { pdfInput.click(); vibrate(16); });
         if (b2) b2.addEventListener('click', function () { imagesInput.click(); vibrate(16); });
         if (b3) b3.addEventListener('click', function () { openBlankPageTool(); vibrate(16); });
         if (b4) b4.addEventListener('click', function () {
             if (window.EEnigmaScanner) window.EEnigmaScanner.open();
+            vibrate(16);
+        });
+        if (b5) b5.addEventListener('click', function () {
+            if (window.EEnigmaDiagram) window.EEnigmaDiagram.open();
             vibrate(16);
         });
     }
@@ -5125,6 +5132,8 @@
         if (viewerModal.classList.contains('active')) { closeViewer(); return true; }
         if (toolModal.classList.contains('active')) { closeToolModal(); return true; }
         if (confirmModal.classList.contains('active')) { confirmModal.classList.remove('active'); return true; }
+        if (window.EEnigmaDiagram && window.EEnigmaDiagram.handleBack && window.EEnigmaDiagram.handleBack()) return true;
+        if (window.EEnigmaReader && window.EEnigmaReader.handleBack && window.EEnigmaReader.handleBack()) return true;
         if (navPanel.classList.contains('open')) { closeNavPanel(); return true; }
         if (activeMenu) { closeAllMenus(); return true; }
         if (donationPanel.classList.contains('active')) { closeDonationPanel(); return true; }
@@ -5145,7 +5154,17 @@
             }
         },
         toast: showToast,
-        vibrate: vibrate
+        vibrate: vibrate,
+        playSound: playSound,
+        shareDocument: shareQuickPdf,
+        openPrint: function (idx) {
+            if (window.EEnigmaPrinter && typeof window.EEnigmaPrinter.open === 'function') {
+                window.EEnigmaPrinter.open(typeof idx === 'number' ? idx : (currentPageVisible || 0));
+            }
+        },
+        openToolModal: openToolModal,
+        closeToolModal: closeToolModal,
+        escapeHtml: escapeHtml
     };
 
     var ocrPending = {};
@@ -5202,13 +5221,36 @@
             showToast('Escaneo añadido (+' + scannedList.length + ' pág.)', 'success');
             playSound('success');
         },
+        appendDiagramPage: function (pageObj, title) {
+            if (!pageObj) return;
+            if (pages.length === 0) sourceFilename = stripExt(title || 'Mapa_Mental_EEnigmaPDF');
+            pages.push(pageObj);
+            saveState();
+            refreshAllViews();
+            updateStatus('✅ Diagrama añadido al PDF · Total: ' + pages.length + ' pág(s).');
+            showToast('Diagrama añadido como página ' + pages.length, 'success');
+            playSound('xp-levelup');
+        },
         toast: showToast,
-        vibrate: vibrate
+        vibrate: vibrate,
+        playSound: playSound,
+        shareDocument: shareQuickPdf,
+        openPrint: function (idx) {
+            if (window.EEnigmaPrinter && typeof window.EEnigmaPrinter.open === 'function') {
+                window.EEnigmaPrinter.open(typeof idx === 'number' ? idx : (currentPageVisible || 0));
+            }
+        },
+        openToolModal: openToolModal,
+        closeToolModal: closeToolModal,
+        escapeHtml: escapeHtml
     };
 
     /* ── Fase 1: Recepción de PDFs e Imágenes compartidos desde Android ── */
     function loadIncomingBatch(items, mode) {
         if (!items || !items.length || !libsReady()) return;
+        var hasSharedPdf = items.some(function (it) {
+            return (it.mime && it.mime.indexOf('pdf') >= 0) || /\.pdf$/i.test(it.name || '');
+        });
         showProgress('Importando archivo compartido...');
         var collected = [], idx = 0;
 
@@ -5219,12 +5261,15 @@
                     showError('No se pudo importar ningún archivo válido.');
                     return;
                 }
+                var readerStartIndex = 0;
                 if (mode === 'replace') {
                     sourceFilename = stripExt(items[0].name || 'Documento_compartido');
                     pages = collected;
                     selectedPages = {}; history = []; historyIndex = -1; currentPageVisible = 0;
+                    readerStartIndex = 0;
                 } else {
                     if (pages.length === 0) sourceFilename = stripExt(items[0].name || 'Documento_compartido');
+                    readerStartIndex = pages.length;
                     pages = pages.concat(collected);
                 }
                 saveState();
@@ -5233,8 +5278,12 @@
                 setTimeout(function () {
                     hideProgress();
                     updateStatus('✅ ' + sourceFilename + ' · ' + pages.length + ' págs.');
-                    showToast('Importado en espacio de trabajo (+' + collected.length + ' págs.)', 'success');
-                    playSound('success');
+                    if (hasSharedPdf && window.EEnigmaReader && typeof window.EEnigmaReader.open === 'function') {
+                        window.EEnigmaReader.open(readerStartIndex);
+                    } else {
+                        showToast('Importado en espacio de trabajo (+' + collected.length + ' págs.)', 'success');
+                        playSound('success');
+                    }
                 }, 220);
                 return;
             }
@@ -5367,6 +5416,8 @@
             bindMenu(btnScanDoc, function () { if (window.EEnigmaScanner) window.EEnigmaScanner.open(); vibrate(16); });
             bindMenu(btnImagesPdf, function () { imagesInput.click(); vibrate(16); });
             bindMenu(btnBlankPage, openBlankPageTool);
+            bindMenu(btnCreateDiagram, function () { if (window.EEnigmaDiagram) window.EEnigmaDiagram.open(); vibrate(16); });
+            bindMenu(toolDiagram, function () { if (window.EEnigmaDiagram) window.EEnigmaDiagram.open(); vibrate(16); });
             bindMenu(btnDocInfo, openDocInfoTool);
             bindMenu(btnPdfToImages, openExportImagesTool);
             bindMenu(saveBtn, openSaveOptions);
