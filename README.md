@@ -6,6 +6,19 @@
 </p>
 
 <p align="center">
+  <a href="https://eenigmapdf.uptodown.com/android/descargar">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/uptodown-getiton-blue.png" alt="Descargar EEnigmaPDF en Uptodown" height="52" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://eenigmapdf.uptodown.com/android/descargar">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/uptodown-certified-free.png" alt="EEnigmaPDF Certificado Gratis en Uptodown" height="52" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://eenigmapdf.uptodown.com/android/descargar">
+    <img src="https://img.shields.io/badge/Descargar_en-Uptodown-00AAD5?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Descargar EEnigmaPDF en Uptodown" />
+  </a>
   <a href="https://rookieenough.github.io/Orion-Data/app/?id=eenigmapdf">
     <img src="https://img.shields.io/badge/Descargar_en-Orion_Store-7C3AED?style=for-the-badge&logo=android&logoColor=FFFFFF" alt="Descargar EEnigmaPDF en Orion Store" />
   </a>
