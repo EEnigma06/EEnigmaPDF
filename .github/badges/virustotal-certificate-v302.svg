@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="248" viewBox="0 0 840 248" role="img" aria-label="Certificado de Seguridad VirusTotal 0/67 Limpio - EEnigmaPDF v3.0.1">
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="248" viewBox="0 0 840 248" role="img" aria-label="Certificado de Seguridad VirusTotal 0/68 Limpio - EEnigmaPDF v3.0.2">
   <defs>
     <linearGradient id="bgCard" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0B1120"/>
@@ -17,10 +17,6 @@
     <linearGradient id="ctaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#16A34A"/>
       <stop offset="100%" stop-color="#10B981"/>
-    </linearGradient>
-    <linearGradient id="goldPill" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#F59E0B"/>
-      <stop offset="100%" stop-color="#FDE047"/>
     </linearGradient>
     <radialGradient id="glowGreen" cx="15%" cy="50%" r="36%">
       <stop offset="0%" stop-color="#22C55E" stop-opacity="0.22"/>
@@ -43,7 +39,7 @@
   <rect x="2" y="2" width="836" height="244" rx="20" fill="none" stroke="url(#borderGrad)" stroke-width="2.2"/>
   <rect x="10" y="10" width="820" height="228" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="1"/>
 
-  <!-- Left circular VirusTotal 0/67 Seal -->
+  <!-- Left circular VirusTotal 0/68 Seal -->
   <g transform="translate(114, 124)">
     <circle cx="0" cy="0" r="78" fill="#07131A" stroke="#1E293B" stroke-width="2"/>
     <circle cx="0" cy="0" r="66" fill="none" stroke="#1E3A2F" stroke-width="11"/>
@@ -53,7 +49,7 @@
     <path d="M 41 -48 L 46 -43 L 56 -53" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     <!-- Score -->
     <text x="0" y="4" text-anchor="middle" fill="#4ADE80" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="44" font-weight="900">0</text>
-    <text x="0" y="28" text-anchor="middle" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700">/ 67 motores</text>
+    <text x="0" y="28" text-anchor="middle" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700">/ 68 motores</text>
     <text x="0" y="47" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="10.5" font-weight="800" letter-spacing="1.4">LIMPIO</text>
   </g>
 
@@ -66,22 +62,22 @@
 
     <!-- Version badge on top right -->
     <rect x="466" y="28" width="122" height="24" rx="12" fill="#F59E0B" fill-opacity="0.16" stroke="#F59E0B" stroke-opacity="0.6" stroke-width="1"/>
-    <text x="527" y="44" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="800" letter-spacing="0.5">v3.0.1 · BUILD 301</text>
+    <text x="527" y="44" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="800" letter-spacing="0.5">v3.0.2 · BUILD 302</text>
 
     <!-- Main headline -->
     <text x="0" y="88" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="25" font-weight="900" letter-spacing="-0.3">100% Libre de Virus, Spyware y Malware</text>
-    <text x="0" y="112" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="500">Ninguno de los 67 motores antivirus globales detectó amenazas en EEnigmaPDF.apk</text>
+    <text x="0" y="112" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="500">Ninguno de los 68 motores antivirus globales detectó amenazas en EEnigmaPDF.apk</text>
 
     <!-- Feature / Proof chips -->
     <g transform="translate(0, 128)">
       <rect x="0" y="0" width="134" height="26" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
-      <text x="67" y="17" text-anchor="middle" fill="#E2E8F0" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700">APK: 44.98 MB</text>
+      <text x="67" y="17" text-anchor="middle" fill="#E2E8F0" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700">APK: 44.69 MB</text>
 
       <rect x="144" y="0" width="146" height="26" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
       <text x="217" y="17" text-anchor="middle" fill="#E2E8F0" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700">Firma Release RSA</text>
 
       <rect x="300" y="0" width="144" height="26" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
-      <text x="372" y="17" text-anchor="middle" fill="#86EFAC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700">0 / 67 Detecciones</text>
+      <text x="372" y="17" text-anchor="middle" fill="#86EFAC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700">0 / 68 Detecciones</text>
 
       <rect x="454" y="0" width="134" height="26" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
       <text x="521" y="17" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="700">GPL-3.0 · 100% Local</text>
@@ -91,7 +87,7 @@
     <g transform="translate(0, 174)">
       <rect x="0" y="0" width="424" height="44" rx="10" fill="#070B14" stroke="#1E293B" stroke-width="1.2"/>
       <text x="12" y="16" fill="#64748B" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.8">HUELLA CRIPTOGRÁFICA SHA-256 VERIFICADA</text>
-      <text x="12" y="34" fill="#93C5FD" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.7" font-weight="700">62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9</text>
+      <text x="12" y="34" fill="#93C5FD" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.7" font-weight="700">22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111</text>
 
       <!-- Clickable-style CTA pill -->
       <rect x="436" y="0" width="152" height="44" rx="10" fill="url(#ctaGrad)"/>

@@ -52,8 +52,8 @@
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Motor-Rust_%2B_Blood_WASM_%2B_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust + Blood WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
-  <a href="https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9">
-    <img src="https://img.shields.io/badge/VirusTotal-0%2F67_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/67 Limpio" />
+  <a href="https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111">
+    <img src="https://img.shields.io/badge/VirusTotal-0%2F68_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/68 Limpio" />
   </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-16A34A?style=for-the-badge&logo=gnu&logoColor=FFFFFF" alt="Licencia GNU GPL-3.0" />
@@ -197,20 +197,20 @@
 
 ---
 
-## 🛡️ Certificado de Seguridad y Transparencia (VirusTotal 0/67)
+## 🛡️ Certificado de Seguridad y Transparencia (VirusTotal 0/68)
 
 <p align="center">
-  <a href="https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9">
-    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v301.svg" width="840" alt="Certificado Oficial de Seguridad VirusTotal 0/67 Limpio - EEnigmaPDF v3.0.1" />
+  <a href="https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v302.svg" width="840" alt="Certificado Oficial de Seguridad VirusTotal 0/68 Limpio - EEnigmaPDF v3.0.2" />
   </a>
 </p>
 
 | Verificación oficial | Detalle |
 | :--- | :--- |
-| **Estado del análisis (v3.0.1)** | ✅ **0 / 67 motores antivirus** — *No security vendors flagged this file as malicious* |
-| **Último APK publicado (`v3.0.2`)** | `EEnigmaPDF.apk` (`v3.0.2` · `versionCode 302`) · SHA-256: `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` |
-| **Huella SHA-256 certificada (v3.0.1)** | `62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9` |
-| **Reporte verificable en vivo** | **[Abrir certificado oficial en VirusTotal ↗](https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9)** |
+| **Estado del análisis** | ✅ **0 / 68 motores antivirus** — *No security vendors flagged this file as malicious* |
+| **Archivo certificado** | `EEnigmaPDF.apk` (`v3.0.2` · `versionCode 302` · `44.69 MB`) |
+| **Huella SHA-256** | `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` |
+| **Reporte verificable en vivo** | **[Abrir certificado oficial en VirusTotal ↗](https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111)** |
 
 ---
 
