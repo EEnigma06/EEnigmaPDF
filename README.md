@@ -52,8 +52,8 @@
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Motor-Rust_WASM_+_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
-  <a href="https://www.virustotal.com/gui/file/2a5a27d45e8062d68f9e9fd714a483221f1276a0cafc63741cf6c6fbdf72411e">
-    <img src="https://img.shields.io/badge/VirusTotal-0%2F57_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/57 Limpio" />
+  <a href="https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9">
+    <img src="https://img.shields.io/badge/VirusTotal-0%2F67_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/67 Limpio" />
   </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-16A34A?style=for-the-badge&logo=gnu&logoColor=FFFFFF" alt="Licencia GNU GPL-3.0" />
@@ -194,10 +194,26 @@
 
 ---
 
-## ⚖️ Seguridad, Verificación y Licencia
+## 🛡️ Certificado de Seguridad y Transparencia (VirusTotal 0/67)
 
-- **🛡️ Certificado de análisis VirusTotal (0/57 detecciones):** puedes comprobar la integridad y seguridad de `EEnigmaPDF.apk` (`v3.0.0-r2`) directamente en **[el reporte oficial de VirusTotal](https://www.virustotal.com/gui/file/2a5a27d45e8062d68f9e9fd714a483221f1276a0cafc63741cf6c6fbdf72411e)** (`SHA-256: 2a5a27d45e8062d68f9e9fd714a483221f1276a0cafc63741cf6c6fbdf72411e`).
-- **⚖️ Licencia oficial:** este proyecto se distribuye bajo la licencia **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)**.  
+<p align="center">
+  <a href="https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v301.svg" width="840" alt="Certificado Oficial de Seguridad VirusTotal 0/67 Limpio - EEnigmaPDF v3.0.1" />
+  </a>
+</p>
+
+| Verificación oficial | Detalle |
+| :--- | :--- |
+| **Estado del análisis** | ✅ **0 / 67 motores antivirus** — *No security vendors flagged this file as malicious* |
+| **Archivo certificado** | `EEnigmaPDF.apk` (`v3.0.1` · `versionCode 301` · `44.98 MB`) |
+| **Huella SHA-256** | `62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9` |
+| **Reporte verificable en vivo** | **[Abrir certificado oficial en VirusTotal ↗](https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9)** |
+
+---
+
+## ⚖️ Licencia Oficial
+
+- **⚖️ Licencia de código abierto:** este proyecto se distribuye bajo la licencia **[GNU General Public License v3.0 (GPL-3.0)](./LICENSE)**.  
 Copyright © 2026 **EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)** — **EEnigmaPDF**.
 
 - Puedes usar, estudiar y compartir esta aplicación libremente y sin costo.
