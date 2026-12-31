@@ -202,13 +202,62 @@
     var donationCounter = el('donationCounter');
     var toastContainer = el('toastContainer');
 
+    /* ── Cargador Perezoso (Lazy-Load) para arranque instantáneo ── */
+    var LAZY_MODULE_MAP = {
+        pdflib:    { src: './lib/pdf-lib/pdf-lib.min.js', check: function () { return typeof PDFLib !== 'undefined' && !!PDFLib.PDFDocument; } },
+        studio:    { src: './js/studio.js',               check: function () { return !!window.EEnigmaStudio; } },
+        scanner:   { src: './js/scanner.js',              check: function () { return !!window.EEnigmaScanner; } },
+        architect: { src: './js/architect.js',            check: function () { return !!window.EEnigmaArchitect; } },
+        printer:   { src: './js/printer.js',              check: function () { return !!window.EEnigmaPrinter; } },
+        diagram:   { src: './js/diagram.js',              check: function () { return !!window.EEnigmaDiagram; } }
+    };
+    var lazyModulePromises = {};
+
+    function ensureModule(key) {
+        var cfg = LAZY_MODULE_MAP[key];
+        if (!cfg) return Promise.resolve(false);
+        if (cfg.check()) return Promise.resolve(true);
+        if (lazyModulePromises[key]) return lazyModulePromises[key];
+        lazyModulePromises[key] = new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = cfg.src;
+            s.async = true;
+            s.onload = function () {
+                if (cfg.check()) resolve(true);
+                else {
+                    delete lazyModulePromises[key];
+                    reject(new Error('No se inicializó módulo: ' + key));
+                }
+            };
+            s.onerror = function () {
+                delete lazyModulePromises[key];
+                reject(new Error('No se pudo cargar: ' + cfg.src));
+            };
+            document.head.appendChild(s);
+        });
+        return lazyModulePromises[key];
+    }
+
+    function openLazyModule(key, onReady) {
+        var cfg = LAZY_MODULE_MAP[key];
+        var needsPdfLib = (key === 'printer');
+        if (cfg && cfg.check() && (!needsPdfLib || LAZY_MODULE_MAP.pdflib.check())) {
+            onReady();
+            return;
+        }
+        var tasks = [ensureModule(key)];
+        if (needsPdfLib) tasks.push(ensureModule('pdflib'));
+        Promise.all(tasks).then(function () {
+            onReady();
+        }).catch(function (err) {
+            showError((err && err.message) || 'Error cargando módulo');
+        });
+    }
+
     /* ── Utilidades ── */
     function libsReady() {
-        var missing = [];
-        if (typeof pdfjsLib === 'undefined' || !pdfjsLib.getDocument) missing.push('PDF.js');
-        if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) missing.push('pdf-lib');
-        if (missing.length > 0) {
-            showBannerError('No se cargó: ' + missing.join(', ') + '. Verifica assets/www/lib/.');
+        if (typeof pdfjsLib === 'undefined' || !pdfjsLib.getDocument) {
+            showBannerError('No se cargó: PDF.js. Verifica assets/www/lib/.');
             return false;
         }
         hideBannerError();
@@ -450,19 +499,25 @@
         scheduleSessionSave();
     }
 
-    /* ── Memoria Persistente Local (IndexedDB · sobrevive a cambios de app y cierres en segundo plano) ── */
+    /* ── Memoria Persistente Local (IndexedDB v2 · documentos binarios deduplicados) ── */
     var SESSION_DB_NAME = 'EEnigmaPDF_SessionDB';
     var SESSION_STORE = 'workspace';
+    var SESSION_DOCS_STORE = 'source_docs';
     var sessionSaveTimer = null;
+    var sessionIdleHandle = null;
+    var persistedDocIds = {};
 
     function openSessionDb() {
         return new Promise(function (resolve, reject) {
             if (typeof indexedDB === 'undefined') { reject(new Error('No IndexedDB')); return; }
-            var req = indexedDB.open(SESSION_DB_NAME, 1);
+            var req = indexedDB.open(SESSION_DB_NAME, 2);
             req.onupgradeneeded = function (e) {
                 var db = e.target.result;
                 if (!db.objectStoreNames.contains(SESSION_STORE)) {
                     db.createObjectStore(SESSION_STORE);
+                }
+                if (!db.objectStoreNames.contains(SESSION_DOCS_STORE)) {
+                    db.createObjectStore(SESSION_DOCS_STORE);
                 }
             };
             req.onsuccess = function () { resolve(req.result); };
@@ -472,31 +527,53 @@
 
     function persistSessionNow() {
         if (sessionSaveTimer) { clearTimeout(sessionSaveTimer); sessionSaveTimer = null; }
+        if (sessionIdleHandle) {
+            try {
+                if (typeof cancelIdleCallback === 'function') cancelIdleCallback(sessionIdleHandle);
+                else clearTimeout(sessionIdleHandle);
+            } catch (e) {}
+            sessionIdleHandle = null;
+        }
         if (!pages || pages.length === 0) {
             clearSessionDb();
             return;
         }
         try {
-            // Guardar únicamente los sourceDocs actualmente referenciados por pages
-            var usedDocs = {};
+            var usedDocIds = {};
+            var docsToWrite = {};
             pages.forEach(function (p) {
                 if (p && p.sourceDocId && sourceDocs[p.sourceDocId]) {
-                    usedDocs[p.sourceDocId] = sourceDocs[p.sourceDocId];
+                    usedDocIds[p.sourceDocId] = true;
+                    if (!persistedDocIds[p.sourceDocId]) {
+                        docsToWrite[p.sourceDocId] = sourceDocs[p.sourceDocId];
+                    }
                 }
             });
             var payload = {
-                version: 1,
+                version: 2,
                 savedAt: Date.now(),
                 sourceFilename: sourceFilename,
                 currentPageVisible: currentPageVisible || 0,
                 selectedPages: selectedPages || {},
-                pages: clonePagesShallow(pages),
-                sourceDocs: usedDocs
+                pages: pages,
+                sourceDocIds: Object.keys(usedDocIds)
             };
             openSessionDb().then(function (db) {
-                var tx = db.transaction(SESSION_STORE, 'readwrite');
+                var stores = db.objectStoreNames.contains(SESSION_DOCS_STORE)
+                    ? [SESSION_STORE, SESSION_DOCS_STORE]
+                    : [SESSION_STORE];
+                var tx = db.transaction(stores, 'readwrite');
                 tx.objectStore(SESSION_STORE).put(payload, 'active');
-                tx.oncomplete = function () { db.close(); };
+                if (stores.length > 1) {
+                    var docStore = tx.objectStore(SESSION_DOCS_STORE);
+                    Object.keys(docsToWrite).forEach(function (docId) {
+                        docStore.put(docsToWrite[docId], docId);
+                    });
+                }
+                tx.oncomplete = function () {
+                    Object.keys(docsToWrite).forEach(function (docId) { persistedDocIds[docId] = true; });
+                    db.close();
+                };
                 tx.onerror = function () { db.close(); };
             }).catch(function () {});
         } catch (err) {
@@ -506,14 +583,39 @@
 
     function scheduleSessionSave() {
         if (sessionSaveTimer) clearTimeout(sessionSaveTimer);
-        sessionSaveTimer = setTimeout(persistSessionNow, 420);
+        if (sessionIdleHandle) {
+            try {
+                if (typeof cancelIdleCallback === 'function') cancelIdleCallback(sessionIdleHandle);
+                else clearTimeout(sessionIdleHandle);
+            } catch (e) {}
+            sessionIdleHandle = null;
+        }
+        sessionSaveTimer = setTimeout(function () {
+            sessionSaveTimer = null;
+            if (typeof requestIdleCallback === 'function') {
+                sessionIdleHandle = requestIdleCallback(function () {
+                    sessionIdleHandle = null;
+                    persistSessionNow();
+                }, { timeout: 1500 });
+            } else {
+                sessionIdleHandle = setTimeout(function () {
+                    sessionIdleHandle = null;
+                    persistSessionNow();
+                }, 80);
+            }
+        }, 2000);
     }
 
     function clearSessionDb() {
         if (sessionSaveTimer) { clearTimeout(sessionSaveTimer); sessionSaveTimer = null; }
+        persistedDocIds = {};
         openSessionDb().then(function (db) {
-            var tx = db.transaction(SESSION_STORE, 'readwrite');
+            var stores = db.objectStoreNames.contains(SESSION_DOCS_STORE)
+                ? [SESSION_STORE, SESSION_DOCS_STORE]
+                : [SESSION_STORE];
+            var tx = db.transaction(stores, 'readwrite');
             tx.objectStore(SESSION_STORE).delete('active');
+            if (stores.length > 1) tx.objectStore(SESSION_DOCS_STORE).clear();
             tx.oncomplete = function () { db.close(); };
             tx.onerror = function () { db.close(); };
         }).catch(function () {});
@@ -522,9 +624,41 @@
     function restoreSessionFromDb() {
         return openSessionDb().then(function (db) {
             return new Promise(function (resolve) {
-                var tx = db.transaction(SESSION_STORE, 'readonly');
+                var hasDocsStore = db.objectStoreNames.contains(SESSION_DOCS_STORE);
+                var stores = hasDocsStore ? [SESSION_STORE, SESSION_DOCS_STORE] : [SESSION_STORE];
+                var tx = db.transaction(stores, 'readonly');
                 var req = tx.objectStore(SESSION_STORE).get('active');
-                req.onsuccess = function () { db.close(); resolve(req.result || null); };
+                req.onsuccess = function () {
+                    var saved = req.result || null;
+                    if (!saved || !saved.pages || !saved.pages.length) {
+                        db.close(); resolve(null); return;
+                    }
+                    if (saved.sourceDocIds && saved.sourceDocIds.length && hasDocsStore) {
+                        var docStore = tx.objectStore(SESSION_DOCS_STORE);
+                        var loadedDocs = {};
+                        var pending = saved.sourceDocIds.length;
+                        saved.sourceDocIds.forEach(function (docId) {
+                            var dr = docStore.get(docId);
+                            dr.onsuccess = function () {
+                                if (dr.result) loadedDocs[docId] = dr.result;
+                                pending--;
+                                if (pending <= 0) {
+                                    saved._loadedDocs = loadedDocs;
+                                    db.close(); resolve(saved);
+                                }
+                            };
+                            dr.onerror = function () {
+                                pending--;
+                                if (pending <= 0) {
+                                    saved._loadedDocs = loadedDocs;
+                                    db.close(); resolve(saved);
+                                }
+                            };
+                        });
+                    } else {
+                        db.close(); resolve(saved);
+                    }
+                };
                 req.onerror = function () { db.close(); resolve(null); };
             });
         }).then(function (saved) {
@@ -533,10 +667,13 @@
             currentPageVisible = Math.max(0, Math.min(saved.pages.length - 1, saved.currentPageVisible || 0));
             selectedPages = saved.selectedPages || {};
             sourceDocs = {};
-            if (saved.sourceDocs) {
-                Object.keys(saved.sourceDocs).forEach(function (k) {
-                    var v = saved.sourceDocs[k];
+            persistedDocIds = {};
+            var docMap = saved._loadedDocs || saved.sourceDocs;
+            if (docMap) {
+                Object.keys(docMap).forEach(function (k) {
+                    var v = docMap[k];
                     sourceDocs[k] = v instanceof Uint8Array ? v : new Uint8Array(v);
+                    if (saved._loadedDocs) persistedDocIds[k] = true;
                 });
             }
             pages = saved.pages;
@@ -1127,7 +1264,7 @@
                     {
                         n: '#2',
                         title: 'Firma Forense (Desbloqueado tras #1)',
-                        how: 'Toca 6 veces rápidas el logotipo «EEnigmaPDF» del encabezado superior para auditar en vivo las 4 capas criptográficas de autoría.'
+                        how: 'Toca 6 veces rápidas el logotipo «EEnigmaPDF» del encabezado superior para auditar en vivo las 5 capas criptográficas de autoría.'
                     },
                     {
                         n: '#3',
@@ -1267,7 +1404,9 @@
     function exportParchmentPdf(parchment) {
         if (!libsReady() || !parchment) return;
         showProgress('Sellando Pergamino PDF coleccionable...');
-        PDFLib.PDFDocument.create().then(function (pdfDoc) {
+        ensureModule('pdflib').then(function () {
+            return PDFLib.PDFDocument.create();
+        }).then(function (pdfDoc) {
             pdfDoc.setTitle('El Pergamino del Sexto Enigma - EEnigmaPDF');
             pdfDoc.setAuthor('EDWIN EDUARDO PLATAS GOMEZ (EEnigma06)');
             pdfDoc.setSubject('Códice Oficial y Mapa Completo de los 6 Huevos de Pascua');
@@ -1409,9 +1548,10 @@
                 '</div>' +
 
                 '<div class="cm-sec">' +
-                    '<div class="cm-sec-title">3. Dónde está escondido tu ADN en el código (4 capas)</div>' +
+                    '<div class="cm-sec-title">3. Dónde está escondido tu ADN en el código (5 capas)</div>' +
                     '<ul class="cm-dna-list">' +
-                        '<li><strong>Rust WebAssembly (<code>rust_turbo/src/lib.rs</code> → <code>assets/www/wasm/eenigma_turbo.wasm</code>):</strong> tabla cifrada <code>CORE_SEAL_BYTES</code> (XOR con clave rotatoria, cero texto plano en el binario), ligada a <code>turbo_version()</code> y leída por <code>turbo_sig_read()</code>.</li>' +
+                        '<li><strong>Rust WebAssembly (<code>rust_turbo/src/lib.rs</code> → <code>assets/www/wasm/eenigma_turbo.wasm</code>):</strong> tabla cifrada <code>CORE_SEAL_BYTES</code> (XOR con clave rotatoria, cero texto plano en el binario), ligada a <code>turbo_version()</code> (<code>300</code>) y leída por <code>turbo_sig_read()</code>.</li>' +
+                        '<li><strong>Blood WebAssembly Paralelo (<code>blood_accel/src/main.blood</code> → <code>assets/www/wasm/eenigma_blood.wasm</code>):</strong> micro-módulo paralelo <em>freestanding</em> con tabla cifrada <code>BLOOD_SEAL_BYTES</code> (XOR rotatorio independiente, cero texto plano), ligada a <code>blood_version()</code> (<code>105</code>) y leída por <code>blood_sig_read()</code>.</li>' +
                         '<li><strong>Núcleo Kotlin (<code>MainActivity.kt</code> → <code>classes.dex</code>):</strong> arreglo ofuscado <code>CORE_SEAL_TABLE</code> (XOR independiente) decodificado en <code>decodeCoreSeal()</code>, expuesto en <code>EEnigmaBridge.coreSeal()</code> y protegido en <code>proguard-rules.pro</code>.</li>' +
                         '<li><strong>Imágenes PNG (<code>assets/www/img/eenigmapdf-mark.png</code> y los 9 PNG en <code>res/drawable*</code>):</strong> bloques binarios <code>tEXt</code> (<code>Author</code>, <code>Copyright</code>, <code>Software</code> con CRC32 exacto) incrustados antes de <code>IEND</code> sin alterar ni un píxel.</li>' +
                         '<li><strong>Logotipo SVG (<code>assets/www/img/eenigmapdf-wordmark.svg</code>):</strong> bloque XML invisible <code>&lt;metadata id="eenigma-seal"&gt;</code> con tu nombre, alias, sello <code>105</code> y huella <code>SHA-256: 356FC3429374C7DE</code>.</li>' +
@@ -1421,10 +1561,11 @@
                 '<div class="cm-sec cm-sec-warn">' +
                     '<div class="cm-sec-title">4. Qué pasa si alguien modifica alguna de estas partes</div>' +
                     '<ul class="cm-dna-list">' +
-                        '<li><strong>Auditoría en vivo (#2 y #4):</strong> si alguien altera el sello en Rust, Kotlin, PNG o SVG, el componente manipulado aparece marcado en rojo (<strong>✕ Alterado / ✕ Modificado</strong>) y el veredicto cambia de <strong>🧬 ADN íntegro</strong> a <strong>⚠️ Alerta genética</strong>.</li>' +
+                        '<li><strong>Auditoría en vivo (#2 y #4):</strong> si alguien altera el sello en Rust, Blood, Kotlin, PNG o SVG, el componente manipulado aparece marcado en rojo (<strong>✕ Alterado / ✕ Modificado</strong>) y el veredicto cambia de <strong>🧬 ADN íntegro</strong> a <strong>⚠️ Alerta genética</strong>.</li>' +
                         '<li><strong>Binario Rust:</strong> si alteran <code>CORE_SEAL_BYTES</code>, la validación vinculada a <code>turbo_version()</code> pierde la firma canónica <code>300</code> y rompe la verificación criptográfica.</li>' +
+                        '<li><strong>Binario Blood paralelo:</strong> si alteran <code>BLOOD_SEAL_BYTES</code>, <code>blood_version()</code> pierde el sello canónico <code>105</code> y la auditoría marca de inmediato el micro-módulo paralelo como alterado.</li>' +
                         '<li><strong>Bloques PNG:</strong> editar los bytes <code>tEXt</code> sin recalcular su <code>CRC32</code> corrompe la imagen; sustituir el PNG sin el sello dispara de inmediato la alerta de modificación.</li>' +
-                        '<li><strong>Protección multicapa:</strong> aunque un copión cambie la pantalla de Créditos o el nombre visible de la app, las demás capas binarias y gráficas conservan tu huella original <code>356FC3429374C7DE</code> como prueba irrefutable de autoría.</li>' +
+                        '<li><strong>Protección multicapa:</strong> aunque un copión cambie la pantalla de Créditos o el nombre visible de la app, las 5 capas binarias y gráficas conservan tu huella original <code>356FC3429374C7DE</code> como prueba irrefutable de autoría.</li>' +
                     '</ul>' +
                 '</div>' +
 
@@ -1693,9 +1834,18 @@
         var hasRustEngine = !!(window.EEnigmaTurbo && window.EEnigmaTurbo.isReady && window.EEnigmaTurbo.isReady());
         var rustRaw = (window.EEnigmaTurbo && typeof window.EEnigmaTurbo.readSeal === 'function')
             ? window.EEnigmaTurbo.readSeal() : null;
+        var rustVerOk = !hasRustEngine || (typeof window.EEnigmaTurbo.version !== 'function') || window.EEnigmaTurbo.version() === 300;
         var rustParsed = parseForensicSeal(rustRaw);
-        var rustOk = isCanonicalSeal(rustParsed);
+        var rustOk = isCanonicalSeal(rustParsed) && rustVerOk;
         var rustTampered = hasRustEngine && !rustOk;
+
+        var hasBloodEngine = !!(window.EEnigmaBlood && window.EEnigmaBlood.isReady && window.EEnigmaBlood.isReady());
+        var bloodRaw = (window.EEnigmaBlood && typeof window.EEnigmaBlood.readSeal === 'function')
+            ? window.EEnigmaBlood.readSeal() : null;
+        var bloodVerOk = !hasBloodEngine || (typeof window.EEnigmaBlood.version !== 'function') || window.EEnigmaBlood.version() === 105;
+        var bloodParsed = parseForensicSeal(bloodRaw);
+        var bloodOk = isCanonicalSeal(bloodParsed) && bloodVerOk;
+        var bloodTampered = hasBloodEngine && !bloodOk;
 
         var hasBridge = !!(window.EEnigmaBridge && typeof window.EEnigmaBridge.coreSeal === 'function');
         var ktRaw = hasBridge ? window.EEnigmaBridge.coreSeal() : null;
@@ -1705,6 +1855,8 @@
 
         var rustCls = rustOk ? 'ok' : (rustTampered ? 'danger' : 'warn');
         var rustTxt = rustOk ? '✓ Original intacto' : (rustTampered ? '✕ Alterado' : 'No cargado');
+        var bloodCls = bloodOk ? 'ok' : (bloodTampered ? 'danger' : 'warn');
+        var bloodTxt = bloodOk ? '✓ Original intacto' : (bloodTampered ? '✕ Alterado' : 'No cargado');
         var ktCls = ktOk ? 'ok' : (ktTampered ? 'danger' : 'warn');
         var ktTxt = ktOk ? '✓ Original intacto' : (ktTampered ? '✕ Alterado' : 'Entorno Web');
 
@@ -1712,7 +1864,7 @@
         var svgId = prefix + 'SvgSt';
         var verdictId = prefix + 'DnaVerdict';
 
-        var active = (rustOk ? rustParsed : null) || (ktOk ? ktParsed : null) || rustParsed || ktParsed || {
+        var active = (rustOk ? rustParsed : null) || (bloodOk ? bloodParsed : null) || (ktOk ? ktParsed : null) || rustParsed || bloodParsed || ktParsed || {
             OWNER: 'EDWIN EDUARDO PLATAS GOMEZ',
             DEV: 'EEnigma06',
             ORIGIN: 'MX-2026',
@@ -1721,11 +1873,15 @@
         };
 
         var html =
-            '<div class="dna-audit-head">Revisión de integridad en vivo (4 componentes)</div>' +
+            '<div class="dna-audit-head">Revisión de integridad en vivo (5 componentes)</div>' +
             '<div class="fegg-layers">' +
                 '<div class="fegg-layer-row">' +
                     '<span>ADN Binario · Rust (.wasm)</span>' +
                     '<strong class="fegg-st ' + rustCls + '">' + rustTxt + '</strong>' +
+                '</div>' +
+                '<div class="fegg-layer-row">' +
+                    '<span>ADN Paralelo · Blood (.wasm)</span>' +
+                    '<strong class="fegg-st ' + bloodCls + '">' + bloodTxt + '</strong>' +
                 '</div>' +
                 '<div class="fegg-layer-row">' +
                     '<span>Médula Nativa · Kotlin (.dex)</span>' +
@@ -1749,6 +1905,7 @@
             svgId: svgId,
             verdictId: verdictId,
             rustTampered: rustTampered,
+            bloodTampered: bloodTampered,
             ktTampered: ktTampered
         };
     }
@@ -1770,13 +1927,13 @@
                 svgEl.textContent = svgOk ? '✓ Original intacto' : '✕ Modificado';
             }
             if (verdictEl) {
-                var anyTampered = ctx.rustTampered || ctx.ktTampered || !pngOk || !svgOk;
+                var anyTampered = ctx.rustTampered || ctx.bloodTampered || ctx.ktTampered || !pngOk || !svgOk;
                 if (anyTampered) {
                     verdictEl.className = 'dna-verdict tampered';
                     verdictEl.textContent = '⚠️ Alerta genética: uno o más componentes ocultos fueron modificados respecto al código original.';
                 } else {
                     verdictEl.className = 'dna-verdict ok';
-                    verdictEl.textContent = '🧬 ADN íntegro: los 4 componentes ocultos conservan el código genético original (SHA 356FC3429374C7DE).';
+                    verdictEl.textContent = '🧬 ADN íntegro: los 5 componentes ocultos conservan el código genético original (SHA 356FC3429374C7DE).';
                 }
             }
         });
@@ -1797,7 +1954,7 @@
                     '<div class="vault-genesis-title">Crónica del Origen</div>' +
                     '<p class="vault-quote-text">En el principio todo era un lienzo vacío, sin forma y en silencio. Antes de que existiera una sola línea de código, un ser superior conocido como <strong>EL ALTÍSIMO</strong> posó su mirada sobre <strong>EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)</strong> y derramó en él el poder, la sabiduría, la inteligencia, todo el conocimiento necesario y las herramientas precisas, otorgándole todas las facultades para convertirlo en un creador.</p>' +
                     '<p class="vault-quote-text">Investido con ese don, el creador tomó el polvo digital y moldeó con paciencia cada estructura hasta dar forma a <strong>EEnigmaPDF</strong> y soplar sobre ella la chispa viva del Fénix.</p>' +
-                    '<p class="vault-quote-text">Mas antes de entregar su obra al mundo, comprendió que las letras en la superficie pueden ser borradas por manos ajenas. Por eso, así como el alfarero graba su sello en la arcilla viva y el linaje queda escrito en la sangre, escondió su <strong>código genético irremovible</strong> dentro del ADN mismo de su creación: en el hierro compilado de <strong>Rust</strong>, en la médula nativa de <strong>Kotlin</strong> y en la luz invisible de sus <strong>imágenes</strong>.</p>' +
+                    '<p class="vault-quote-text">Mas antes de entregar su obra al mundo, comprendió que las letras en la superficie pueden ser borradas por manos ajenas. Por eso, así como el alfarero graba su sello en la arcilla viva y el linaje queda escrito en la sangre, escondió su <strong>código genético irremovible</strong> dentro del ADN mismo de su creación: en el hierro compilado de <strong>Rust</strong>, en la sangre paralela de <strong>Blood</strong>, en la médula nativa de <strong>Kotlin</strong> y en la luz invisible de sus <strong>imágenes</strong>.</p>' +
                     '<p class="vault-quote-text">Otros podrán cambiarle el rostro o el vestido a esta obra, pero jamás podrán arrancar la semilla de su origen sin fracturar su esencia; porque el ADN siempre reconoce a quien le dio vida.</p>' +
                     '<div class="vault-quote-sign">— EDWIN EDUARDO PLATAS GOMEZ · « EEnigma06 »</div>' +
                 '</div>' +
@@ -2864,10 +3021,10 @@
             actions.className = 'page-actions';
             actions.appendChild(makeIconBtn('view', SVG_ICONS.view, 'Ver página ' + (index + 1), function () { openViewer(index); }));
             actions.appendChild(makeIconBtn('view', SVG_ICONS.studio, 'Modo Studio pág. ' + (index + 1), function () {
-                if (window.EEnigmaStudio) window.EEnigmaStudio.open(index, { mode: 'select' });
+                openLazyModule('studio', function () { window.EEnigmaStudio.open(index, { mode: 'select' }); });
             }));
             actions.appendChild(makeIconBtn('view', SVG_ICONS.arch, 'Modo Arquitecto pág. ' + (index + 1), function () {
-                if (window.EEnigmaArchitect) window.EEnigmaArchitect.open(index);
+                openLazyModule('architect', function () { window.EEnigmaArchitect.open(index); });
             }));
             actions.appendChild(makeIconBtn('rotate', SVG_ICONS.rotate, 'Rotar página ' + (index + 1), function () { rotatePage(index, 90); }));
             actions.appendChild(makeIconBtn('insert', SVG_ICONS.insert, 'Insertar PDF después de página ' + (index + 1), function () {
@@ -2895,11 +3052,11 @@
         if (b2) b2.addEventListener('click', function () { imagesInput.click(); vibrate(16); });
         if (b3) b3.addEventListener('click', function () { openBlankPageTool(); vibrate(16); });
         if (b4) b4.addEventListener('click', function () {
-            if (window.EEnigmaScanner) window.EEnigmaScanner.open();
+            openLazyModule('scanner', function () { window.EEnigmaScanner.open(); });
             vibrate(16);
         });
         if (b5) b5.addEventListener('click', function () {
-            if (window.EEnigmaDiagram) window.EEnigmaDiagram.open();
+            openLazyModule('diagram', function () { window.EEnigmaDiagram.open(); });
             vibrate(16);
         });
     }
@@ -3089,7 +3246,14 @@
 
     /* ── Motor de Exportación Híbrido (Vectorial + Comentarios /Annots + Imágenes) ── */
     function buildPdfBytes(pageList, meta, pageSizeMode, onStep) {
-        return PDFLib.PDFDocument.create().then(function (pdfDoc) {
+        var needsArch = pageList.some(function (p) {
+            return (p.architectItems && p.architectModified) || (p.annotations && p.annotations.length);
+        });
+        var prereqs = [ensureModule('pdflib')];
+        if (needsArch) prereqs.push(ensureModule('architect'));
+        return Promise.all(prereqs).then(function () {
+            return PDFLib.PDFDocument.create();
+        }).then(function (pdfDoc) {
             pdfDoc.setCreator((meta && meta.creator) || 'EEnigmaPDF');
             pdfDoc.setProducer('EEnigmaPDF · Modo Arquitecto');
             if (meta) {
@@ -3444,8 +3608,23 @@
         var card = pagesContainer.querySelector('.page-card[data-index="' + idx + '"]');
         if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); showPageIndicator(idx + 1, pages.length); }
     }
+    var lastActiveNavThumb = null;
+    function syncActiveNavThumb(idx) {
+        if (!navPanel || !navPanel.classList.contains('open')) return;
+        if (lastActiveNavThumb && lastActiveNavThumb.parentNode) {
+            lastActiveNavThumb.classList.remove('active');
+        }
+        var nextThumb = navPanelBody ? navPanelBody.querySelector('.nav-thumb[data-index="' + idx + '"]') : null;
+        if (nextThumb) {
+            nextThumb.classList.add('active');
+            lastActiveNavThumb = nextThumb;
+        } else {
+            lastActiveNavThumb = null;
+        }
+    }
     function setupPageObserver() {
         if (pageObserver) pageObserver.disconnect();
+        lastActiveNavThumb = null;
         var cards = pagesContainer.querySelectorAll('.page-card');
         if (cards.length === 0 || typeof IntersectionObserver === 'undefined') return;
         pageObserver = new IntersectionObserver(function (entries) {
@@ -3454,9 +3633,7 @@
                     var idx = parseInt(entry.target.dataset.index, 10);
                     if (!isNaN(idx) && idx !== currentPageVisible) {
                         currentPageVisible = idx;
-                        navPanelBody.querySelectorAll('.nav-thumb').forEach(function (t) {
-                            t.classList.toggle('active', parseInt(t.dataset.index, 10) === idx);
-                        });
+                        syncActiveNavThumb(idx);
                         showPageIndicator(idx + 1, pages.length);
                     }
                 }
@@ -3470,7 +3647,7 @@
         if (indicatorTimeout) clearTimeout(indicatorTimeout);
         indicatorTimeout = setTimeout(function () { pageIndicator.classList.remove('visible'); }, 1700);
     }
-    function openNavPanel() { closeAllMenus(); renderNavPanel(); navPanel.classList.add('open'); navBackdrop.classList.add('active'); vibrate(16); }
+    function openNavPanel() { closeAllMenus(); renderNavPanel(); navPanel.classList.add('open'); navBackdrop.classList.add('active'); syncActiveNavThumb(currentPageVisible || 0); vibrate(16); }
     function closeNavPanel() { navPanel.classList.remove('open'); navBackdrop.classList.remove('active'); }
 
     /* ── Visor GPU Fluid ── */
@@ -5158,9 +5335,12 @@
         playSound: playSound,
         shareDocument: shareQuickPdf,
         openPrint: function (idx) {
-            if (window.EEnigmaPrinter && typeof window.EEnigmaPrinter.open === 'function') {
-                window.EEnigmaPrinter.open(typeof idx === 'number' ? idx : (currentPageVisible || 0));
-            }
+            var targetIdx = typeof idx === 'number' ? idx : (currentPageVisible || 0);
+            openLazyModule('printer', function () {
+                if (window.EEnigmaPrinter && typeof window.EEnigmaPrinter.open === 'function') {
+                    window.EEnigmaPrinter.open(targetIdx);
+                }
+            });
         },
         openToolModal: openToolModal,
         closeToolModal: closeToolModal,
@@ -5236,9 +5416,12 @@
         playSound: playSound,
         shareDocument: shareQuickPdf,
         openPrint: function (idx) {
-            if (window.EEnigmaPrinter && typeof window.EEnigmaPrinter.open === 'function') {
-                window.EEnigmaPrinter.open(typeof idx === 'number' ? idx : (currentPageVisible || 0));
-            }
+            var targetIdx = typeof idx === 'number' ? idx : (currentPageVisible || 0);
+            openLazyModule('printer', function () {
+                if (window.EEnigmaPrinter && typeof window.EEnigmaPrinter.open === 'function') {
+                    window.EEnigmaPrinter.open(targetIdx);
+                }
+            });
         },
         openToolModal: openToolModal,
         closeToolModal: closeToolModal,
@@ -5413,19 +5596,19 @@
             /* Archivo */
             bindMenu(btnLoadPdf, function () { pdfInput.click(); vibrate(16); });
             bindMenu(btnAppendPdf, function () { appendInput.click(); vibrate(16); });
-            bindMenu(btnScanDoc, function () { if (window.EEnigmaScanner) window.EEnigmaScanner.open(); vibrate(16); });
+            bindMenu(btnScanDoc, function () { openLazyModule('scanner', function () { window.EEnigmaScanner.open(); }); vibrate(16); });
             bindMenu(btnImagesPdf, function () { imagesInput.click(); vibrate(16); });
             bindMenu(btnBlankPage, openBlankPageTool);
-            bindMenu(btnCreateDiagram, function () { if (window.EEnigmaDiagram) window.EEnigmaDiagram.open(); vibrate(16); });
-            bindMenu(toolDiagram, function () { if (window.EEnigmaDiagram) window.EEnigmaDiagram.open(); vibrate(16); });
+            bindMenu(btnCreateDiagram, function () { openLazyModule('diagram', function () { window.EEnigmaDiagram.open(); }); vibrate(16); });
+            bindMenu(toolDiagram, function () { openLazyModule('diagram', function () { window.EEnigmaDiagram.open(); }); vibrate(16); });
             bindMenu(btnDocInfo, openDocInfoTool);
             bindMenu(btnPdfToImages, openExportImagesTool);
             bindMenu(saveBtn, openSaveOptions);
             bindMenu(printBtn, function () {
-                if (window.EEnigmaPrinter) window.EEnigmaPrinter.open(currentPageVisible || 0);
+                openLazyModule('printer', function () { window.EEnigmaPrinter.open(currentPageVisible || 0); });
             });
             if (headerPrintBtn) headerPrintBtn.addEventListener('click', function () {
-                if (window.EEnigmaPrinter) window.EEnigmaPrinter.open(currentPageVisible || 0);
+                openLazyModule('printer', function () { window.EEnigmaPrinter.open(currentPageVisible || 0); });
             });
             bindMenu(shareBtn, shareQuickPdf);
             bindMenu(clearBtn, clearAll);
@@ -5435,18 +5618,141 @@
             bindMenu(redoBtn, redo);
             if (quickUndoBtn) quickUndoBtn.addEventListener('click', undo);
             if (quickRedoBtn) quickRedoBtn.addEventListener('click', redo);
-            bindMenu(toolStudio, function () {
+            function openEditorWithPageSelection(kind) {
                 if (pages.length === 0) { showError('Carga un PDF primero'); return; }
                 var sel = getSelectedIndexes();
-                var target = sel.length > 0 ? sel[0] : Math.max(0, Math.min(pages.length - 1, currentPageVisible || 0));
-                if (window.EEnigmaStudio) window.EEnigmaStudio.open(target, { mode: 'select' });
-            });
-            bindMenu(toolArchitect, function () {
-                if (pages.length === 0) { showError('Carga un PDF primero'); return; }
-                var sel = getSelectedIndexes();
-                var target = sel.length > 0 ? sel[0] : Math.max(0, Math.min(pages.length - 1, currentPageVisible || 0));
-                if (window.EEnigmaArchitect) window.EEnigmaArchitect.open(target, { onlySelected: sel.length > 0 });
-            });
+                if (sel.length > 0) {
+                    if (kind === 'studio') {
+                        openLazyModule('studio', function () {
+                            window.EEnigmaStudio.open(sel[0], { mode: 'select', pageQueue: sel });
+                        });
+                    } else {
+                        openLazyModule('architect', function () {
+                            window.EEnigmaArchitect.open(sel[0], { onlySelected: true });
+                        });
+                    }
+                    return;
+                }
+
+                // Ninguna página seleccionada: preguntar visualmente qué páginas desea editar
+                var isStudio = (kind === 'studio');
+                var modeName = isStudio ? 'Modo Studio' : 'Modo Arquitecto';
+                var curIdx = Math.max(0, Math.min(pages.length - 1, currentPageVisible || 0));
+                var picked = {};
+
+                var cardsHtml = pages.map(function (p, i) {
+                    return '<button type="button" class="ep-card" data-ep-idx="' + i + '" aria-pressed="false">' +
+                        '<div class="ep-thumb-wrap">' +
+                            '<img src="' + p.dataUrl + '" alt="Pág. ' + (i + 1) + '" loading="lazy" decoding="async">' +
+                            '<span class="ep-check" aria-hidden="true"></span>' +
+                            (i === curIdx ? '<span class="ep-cur-tag">Actual</span>' : '') +
+                        '</div>' +
+                        '<span class="ep-lbl">Pág. ' + (i + 1) + '</span>' +
+                    '</button>';
+                }).join('');
+
+                var html =
+                    '<div class="ep-picker">' +
+                        '<p class="ep-intro">Aún no has seleccionado ninguna página. Toca las páginas que deseas editar en <strong>' + modeName + '</strong>:</p>' +
+                        '<div class="ep-quick-bar">' +
+                            '<button type="button" class="ep-chip" id="epAllBtn">✓ Todas (' + pages.length + ')</button>' +
+                            '<button type="button" class="ep-chip" id="epCurBtn">📄 Solo pág. ' + (curIdx + 1) + '</button>' +
+                            '<button type="button" class="ep-chip" id="epNoneBtn">Limpiar</button>' +
+                            '<span class="ep-count-pill" id="epCountPill">0 sel.</span>' +
+                        '</div>' +
+                        '<div class="ep-grid" id="epGrid">' + cardsHtml + '</div>' +
+                    '</div>';
+
+                function getPickedList() {
+                    return Object.keys(picked).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
+                }
+
+                openToolModal((isStudio ? '🎨 ' : '🏛️ ') + 'Elegir páginas · ' + modeName, html, [
+                    { label: 'Cancelar', class: 'btn-secondary', action: 'cancel', handler: closeToolModal },
+                    {
+                        label: 'Abrir ' + modeName,
+                        class: 'btn-primary',
+                        action: 'open_editor',
+                        handler: function () {
+                            var list = getPickedList();
+                            if (!list.length) {
+                                showToast('Selecciona al menos una página para editar', 'error');
+                                vibrate([20, 30, 20]);
+                                return;
+                            }
+                            selectedPages = {};
+                            list.forEach(function (idx) { selectedPages[idx] = true; });
+                            refreshAllViews();
+                            closeToolModal();
+                            if (isStudio) {
+                                openLazyModule('studio', function () {
+                                    window.EEnigmaStudio.open(list[0], { mode: 'select', pageQueue: list });
+                                });
+                            } else {
+                                openLazyModule('architect', function () {
+                                    window.EEnigmaArchitect.open(list[0], { onlySelected: true });
+                                });
+                            }
+                        }
+                    }
+                ]);
+
+                var gridEl = el('epGrid');
+                var pillEl = el('epCountPill');
+                var confirmBtn = toolModal ? toolModal.querySelector('[data-action="open_editor"]') : null;
+
+                function syncPickerUI() {
+                    var list = getPickedList();
+                    if (pillEl) pillEl.textContent = list.length + ' sel.';
+                    if (confirmBtn) {
+                        var lblEl = confirmBtn.querySelector('.tm-btn-lbl') || confirmBtn;
+                        lblEl.textContent = list.length > 0
+                            ? ('Abrir ' + modeName + ' (' + list.length + ')')
+                            : ('Abrir ' + modeName);
+                    }
+                    if (!gridEl) return;
+                    gridEl.querySelectorAll('.ep-card').forEach(function (c) {
+                        var idx = parseInt(c.getAttribute('data-ep-idx'), 10);
+                        var on = !!picked[idx];
+                        c.classList.toggle('selected', on);
+                        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+                        var chk = c.querySelector('.ep-check');
+                        if (chk) chk.textContent = on ? '✓' : '';
+                    });
+                }
+
+                if (gridEl) {
+                    gridEl.addEventListener('click', function (e) {
+                        var card = e.target.closest('.ep-card');
+                        if (!card) return;
+                        var idx = parseInt(card.getAttribute('data-ep-idx'), 10);
+                        if (picked[idx]) delete picked[idx];
+                        else picked[idx] = true;
+                        vibrate(10);
+                        playSound('swatch');
+                        syncPickerUI();
+                    });
+                }
+                var allBtn = el('epAllBtn');
+                var curBtn = el('epCurBtn');
+                var noneBtn = el('epNoneBtn');
+                if (allBtn) allBtn.addEventListener('click', function () {
+                    for (var i = 0; i < pages.length; i++) picked[i] = true;
+                    vibrate(12); syncPickerUI();
+                });
+                if (curBtn) curBtn.addEventListener('click', function () {
+                    picked = {}; picked[curIdx] = true;
+                    vibrate(12); syncPickerUI();
+                });
+                if (noneBtn) noneBtn.addEventListener('click', function () {
+                    picked = {};
+                    vibrate(10); syncPickerUI();
+                });
+                syncPickerUI();
+            }
+
+            bindMenu(toolStudio, function () { openEditorWithPageSelection('studio'); });
+            bindMenu(toolArchitect, function () { openEditorWithPageSelection('architect'); });
             bindMenu(toolWatermark, openWatermarkTool);
             bindMenu(toolPageNumbers, openPageNumbersTool);
             bindMenu(toolSignature, openSignatureTool);
@@ -5529,19 +5835,19 @@
             viewerNextBtn.addEventListener('click', viewerNext);
             viewerRotateBtn.addEventListener('click', viewerRotate);
             if (viewerPrintBtn) viewerPrintBtn.addEventListener('click', function () {
-                if (window.EEnigmaPrinter) window.EEnigmaPrinter.open(viewerCurrentIndex);
+                openLazyModule('printer', function () { window.EEnigmaPrinter.open(viewerCurrentIndex); });
             });
             if (viewerArchitectBtn) viewerArchitectBtn.addEventListener('click', function () {
                 var sel = getSelectedIndexes();
-                if (window.EEnigmaArchitect) {
+                openLazyModule('architect', function () {
                     window.EEnigmaArchitect.open(viewerCurrentIndex, { onlySelected: sel.length > 0 && sel.indexOf(viewerCurrentIndex) >= 0 });
-                }
+                });
             });
             if (viewerStudioBtn) viewerStudioBtn.addEventListener('click', function () {
-                if (window.EEnigmaStudio) window.EEnigmaStudio.open(viewerCurrentIndex, { mode: 'select' });
+                openLazyModule('studio', function () { window.EEnigmaStudio.open(viewerCurrentIndex, { mode: 'select' }); });
             });
             if (viewerScanBtn) viewerScanBtn.addEventListener('click', function () {
-                if (window.EEnigmaStudio) window.EEnigmaStudio.open(viewerCurrentIndex, { mode: 'scan' });
+                openLazyModule('studio', function () { window.EEnigmaStudio.open(viewerCurrentIndex, { mode: 'scan' }); });
             });
             viewerZoomIn.addEventListener('click', viewerZoomInFn);
             viewerZoomOut.addEventListener('click', viewerZoomOutFn);

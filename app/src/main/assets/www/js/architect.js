@@ -73,11 +73,99 @@
         panY: 0,
         pinch: null,
         drag: null,
-        canvasRaf: 0
+        canvasRaf: 0,
+        viewRaf: 0
     };
 
     var dom = {};
     var uidCounter = 1;
+
+    /* ── Doble Búfer Offscreen + Motores Duales (Rust + Blood WASM) en Arquitecto ── */
+    var staticCacheCanvas = null, staticCacheCtx = null;
+    var staticCacheReady = false, staticCacheAbove = [];
+    var archGuides = { hasVx: false, vx: 0, hasHy: false, hy: 0 };
+    var cachedWrapRect = null;
+
+    function hasRust() { return !!(window.EEnigmaTurbo && window.EEnigmaTurbo.isReady && window.EEnigmaTurbo.isReady()); }
+    function hasBlood() { return !!(window.EEnigmaBlood && window.EEnigmaBlood.isReady && window.EEnigmaBlood.isReady()); }
+
+    function clearArchGuides() {
+        archGuides.hasVx = false;
+        archGuides.hasHy = false;
+    }
+
+    function clearStaticCache() {
+        staticCacheReady = false;
+        staticCacheAbove = [];
+        clearArchGuides();
+    }
+
+    function prepareStaticCache(activeId) {
+        if (!state.baseCanvas || !state.width || !state.height) { staticCacheReady = false; return; }
+        if (!staticCacheCanvas) {
+            staticCacheCanvas = document.createElement('canvas');
+            staticCacheCtx = staticCacheCanvas.getContext('2d');
+        }
+        if (staticCacheCanvas.width !== state.width || staticCacheCanvas.height !== state.height) {
+            staticCacheCanvas.width = state.width;
+            staticCacheCanvas.height = state.height;
+        }
+        var g = staticCacheCtx;
+        g.clearRect(0, 0, state.width, state.height);
+        g.drawImage(state.baseCanvas, 0, 0);
+        // Pasada 1: todas las máscaras originales (incluyendo la del elemento activo ya marcado como modified)
+        for (var i = 0; i < state.items.length; i++) {
+            drawOriginalMask(g, state.width, state.height, state.items[i]);
+        }
+        // Pasada 2: capas debajo del elemento activo en caché, capas encima en lista ligera
+        staticCacheAbove = [];
+        var seenActive = false;
+        for (var j = 0; j < state.items.length; j++) {
+            var it = state.items[j];
+            if (it.id === activeId) { seenActive = true; continue; }
+            if (it.kind === 'comment' || it.deleted || it.hidden) continue;
+            if (!seenActive) drawItemOnContext(g, state.width, state.height, it);
+            else staticCacheAbove.push(it);
+        }
+        staticCacheReady = true;
+    }
+
+    function buildOtherArchRectsFlat(excludeId) {
+        var cnt = 0;
+        for (var i = 0; i < state.items.length; i++) {
+            var it = state.items[i];
+            if (!it.deleted && !it.hidden && it.id !== excludeId) cnt++;
+        }
+        if (!cnt) return null;
+        var arr = new Float32Array(cnt * 4);
+        var k = 0;
+        for (var j = 0; j < state.items.length; j++) {
+            var o = state.items[j];
+            if (o.deleted || o.hidden || o.id === excludeId) continue;
+            arr[k++] = o.x;
+            arr[k++] = o.y;
+            arr[k++] = o.w;
+            arr[k++] = o.h;
+        }
+        return arr;
+    }
+
+    function drawArchGuides(g, W, H) {
+        if (!archGuides.hasVx && !archGuides.hasHy) return;
+        g.save();
+        g.strokeStyle = '#38BDF8';
+        g.lineWidth = Math.max(1.4, W / 580);
+        g.setLineDash([8, 5]);
+        if (archGuides.hasVx) {
+            var gx = archGuides.vx * W;
+            g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, H); g.stroke();
+        }
+        if (archGuides.hasHy) {
+            var gy = archGuides.hy * H;
+            g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke();
+        }
+        g.restore();
+    }
 
     function nextId(prefix) { return (prefix || 'arch') + '_' + (uidCounter++) + '_' + Date.now().toString(36); }
     function el(id) { return document.getElementById(id); }
@@ -247,7 +335,9 @@
     function cancelActiveInteraction() {
         state.drag = null;
         state.pinch = null;
+        clearStaticCache();
         if (state.canvasRaf) { cancelAnimationFrame(state.canvasRaf); state.canvasRaf = 0; }
+        if (state.viewRaf) { cancelAnimationFrame(state.viewRaf); state.viewRaf = 0; }
     }
 
     function setActiveTool(tool) {
@@ -379,9 +469,18 @@
     function sampleBackgroundHex(nx, ny, nw, nh) {
         if (!state.baseCanvas) return '#ffffff';
         try {
-            var g = state.baseCanvas.getContext('2d');
             var cw = state.baseCanvas.width;
             var ch = state.baseCanvas.height;
+            // Motor Rust WASM: muestreo perimetral de 24 puntos con percentil 65 sobre buffer cacheado (cero GPU stall)
+            if (hasRust() && typeof window.EEnigmaTurbo.sampleCachedPaperHex === 'function') {
+                var rx = Math.max(0, Math.floor(nx * cw));
+                var ry = Math.max(0, Math.floor(ny * ch));
+                var rw = Math.max(1, Math.ceil(nw * cw));
+                var rh = Math.max(1, Math.ceil(nh * ch));
+                var rustHex = window.EEnigmaTurbo.sampleCachedPaperHex(rx, ry, rw, rh);
+                if (rustHex) return rustHex;
+            }
+            var g = state.baseCanvas.getContext('2d');
             var pts = [
                 [Math.max(0, Math.floor(nx * cw) - 3), Math.max(0, Math.floor(ny * ch) - 3)],
                 [Math.min(cw - 1, Math.ceil((nx + nw) * cw) + 3), Math.max(0, Math.floor(ny * ch) - 3)],
@@ -471,6 +570,24 @@
         setHint('⏳ Leyendo texto con OCR 100% local...', 'Reconociendo texto directamente en tu celular para convertirlo en bloques editables.');
 
         var dataUrl = state.baseCanvas.toDataURL('image/jpeg', 0.92);
+        // Pre-procesado Dual-Engine (Blood luma stats + Rust Unsharp Mask) para OCR más nítido
+        if (hasRust() && hasBlood()) {
+            try {
+                var oc = document.createElement('canvas');
+                oc.width = state.width; oc.height = state.height;
+                var octx = oc.getContext('2d');
+                octx.drawImage(state.baseCanvas, 0, 0);
+                var oimg = octx.getImageData(0, 0, state.width, state.height);
+                var st = window.EEnigmaBlood.pageLumaStats(oimg.data);
+                if (st && st.inkPermille > 2) {
+                    var amt = st.avgLuma < 175 ? 0.65 : 0.42;
+                    if (window.EEnigmaTurbo.applyUnsharpMask(oimg.data, state.width, state.height, amt, 6)) {
+                        octx.putImageData(oimg, 0, 0);
+                        dataUrl = oc.toDataURL('image/jpeg', 0.93);
+                    }
+                }
+            } catch (ocrPrepErr) {}
+        }
         api().runOcr(dataUrl).then(function (res) {
             state.ocrBusy = false;
             if (!state.open || state.pageIndex !== targetIdx || myToken !== state.ocrToken) return;
@@ -537,8 +654,18 @@
             var bc = document.createElement('canvas');
             bc.width = state.width;
             bc.height = state.height;
-            bc.getContext('2d').drawImage(img, 0, 0, state.width, state.height);
+            var bctx = bc.getContext('2d', { willReadFrequently: true });
+            bctx.drawImage(img, 0, 0, state.width, state.height);
             state.baseCanvas = bc;
+            clearStaticCache();
+
+            // Subir UNA SOLA VEZ el buffer RGBA al motor Rust WASM (elimina stalls getImageData)
+            if (hasRust() && typeof window.EEnigmaTurbo.setArchPageBuffer === 'function') {
+                try {
+                    var pageImgData = bctx.getImageData(0, 0, state.width, state.height);
+                    window.EEnigmaTurbo.setArchPageBuffer(pageImgData.data, state.width, state.height);
+                } catch (bufErr) {}
+            }
 
             state.items = buildInitialItems(page);
             pushHistory();
@@ -598,6 +725,11 @@
             if (Math.abs(a.y - b.y) > Math.min(a.h, b.h) * 0.55) return a.y - b.y;
             return a.x - b.x;
         });
+        // Motor Blood WASM: fusión rápida de bloques de texto en líneas base
+        if (sorted.length >= 2 && hasBlood() && typeof window.EEnigmaBlood.archMergeTextLines === 'function') {
+            var bloodMerged = window.EEnigmaBlood.archMergeTextLines(sorted);
+            if (bloodMerged && bloodMerged.length) return bloodMerged;
+        }
         var merged = [];
         sorted.forEach(function (b) {
             var prev = merged[merged.length - 1];
@@ -814,12 +946,32 @@
             g.globalAlpha = it.opacity != null ? it.opacity : 1;
             var px = it.x * W, py = it.y * H, pw = it.w * W, ph = it.h * H;
             var rad = (it.radius || 0) * (W / Math.max(1, state.width));
-            drawRoundedRect(g, px, py, pw, ph, rad);
-            if (!it.noFill) {
-                g.fillStyle = it.color || '#ffffff';
-                g.fill();
+            if (it.pixelate && state.baseCanvas && hasRust() && typeof window.EEnigmaTurbo.fastPixelateRegion === 'function') {
+                // Censura pixelada real acelerada en Rust WASM
+                var bx0 = Math.max(0, Math.floor(px)), by0 = Math.max(0, Math.floor(py));
+                var bw0 = Math.max(4, Math.min(W - bx0, Math.ceil(pw)));
+                var bh0 = Math.max(4, Math.min(H - by0, Math.ceil(ph)));
+                var pCan = document.createElement('canvas');
+                pCan.width = bw0; pCan.height = bh0;
+                var pCtx = pCan.getContext('2d');
+                pCtx.drawImage(state.baseCanvas, bx0, by0, bw0, bh0, 0, 0, bw0, bh0);
+                var pImg = pCtx.getImageData(0, 0, bw0, bh0);
+                var blk = Math.max(8, Math.round(Math.min(bw0, bh0) * 0.12));
+                if (window.EEnigmaTurbo.fastPixelateRegion(pImg.data, bw0, bh0, 0, 0, bw0, bh0, blk)) {
+                    pCtx.putImageData(pImg, 0, 0);
+                    drawRoundedRect(g, px, py, pw, ph, rad);
+                    g.clip();
+                    g.drawImage(pCan, bx0, by0, bw0, bh0);
+                }
+            } else {
+                drawRoundedRect(g, px, py, pw, ph, rad);
+                if (!it.noFill) {
+                    g.fillStyle = it.color || '#ffffff';
+                    g.fill();
+                }
             }
             if (it.borderEnabled && it.borderColor) {
+                drawRoundedRect(g, px, py, pw, ph, rad);
                 g.strokeStyle = it.borderColor;
                 g.lineWidth = Math.max(2, (it.borderWidth || 3) * (W / Math.max(1, state.width)));
                 g.stroke();
@@ -871,29 +1023,45 @@
 
     function renderCanvas() {
         if (!state.baseCanvas || !dom.canvas) return;
-        dom.canvas.width = state.width;
-        dom.canvas.height = state.height;
+        if (dom.canvas.width !== state.width || dom.canvas.height !== state.height) {
+            dom.canvas.width = state.width;
+            dom.canvas.height = state.height;
+        }
         var g = dom.canvas.getContext('2d');
         g.clearRect(0, 0, state.width, state.height);
+
+        // Ruta ultrarrápida con doble búfer offscreen durante arrastre/redimensión (60/120fps)
+        if (staticCacheReady && staticCacheCanvas && state.drag && state.drag.item && state.drag.item.kind !== 'comment') {
+            g.drawImage(staticCacheCanvas, 0, 0);
+            drawItemOnContext(g, state.width, state.height, state.drag.item);
+            for (var ai = 0; ai < staticCacheAbove.length; ai++) {
+                drawItemOnContext(g, state.width, state.height, staticCacheAbove[ai]);
+            }
+            drawArchGuides(g, state.width, state.height);
+            return;
+        }
+
         g.drawImage(state.baseCanvas, 0, 0);
 
         // Pasada 1: máscaras limpias sobre elementos originales movidos, ocultos o eliminados
-        state.items.forEach(function (it) {
-            drawOriginalMask(g, state.width, state.height, it);
-        });
+        for (var i = 0; i < state.items.length; i++) {
+            drawOriginalMask(g, state.width, state.height, state.items[i]);
+        }
         // Pasada 2: dibujado en orden Z estricto (del fondo al frente según el orden de capas)
-        state.items.forEach(function (it) {
-            if (it.kind !== 'comment') drawItemOnContext(g, state.width, state.height, it);
-        });
+        for (var j = 0; j < state.items.length; j++) {
+            if (state.items[j].kind !== 'comment') drawItemOnContext(g, state.width, state.height, state.items[j]);
+        }
+        drawArchGuides(g, state.width, state.height);
     }
 
     function renderOverlay() {
         if (!dom.overlay) return;
-        dom.overlay.innerHTML = '';
+        var frag = document.createDocumentFragment();
         var commentNum = 0;
 
-        state.items.forEach(function (it) {
-            if (!isItemVisibleInTool(it, state.activeTool)) return;
+        for (var i = 0; i < state.items.length; i++) {
+            var it = state.items[i];
+            if (!isItemVisibleInTool(it, state.activeTool)) continue;
             var interactive = isItemInteractiveInTool(it, state.activeTool);
             var box = document.createElement('div');
             box.dataset.archId = it.id;
@@ -922,8 +1090,10 @@
                     box.appendChild(handle);
                 }
             }
-            dom.overlay.appendChild(box);
-        });
+            frag.appendChild(box);
+        }
+        dom.overlay.innerHTML = '';
+        dom.overlay.appendChild(frag);
     }
 
     /* ── Barra Contextual del Elemento Seleccionado (cero botones flotantes encimados) ── */
@@ -1390,6 +1560,7 @@
                 '<button type="button" class="preset-chip" data-pp="auto">🎯 Auto-papel</button>' +
                 '<button type="button" class="preset-chip" data-pp="white">⬜ Blanco</button>' +
                 '<button type="button" class="preset-chip" data-pp="redact">⬛ Censura</button>' +
+                '<button type="button" class="preset-chip' + (it.pixelate ? ' active' : '') + '" data-pp="pixelate">🧩 Pixelar</button>' +
                 '<button type="button" class="preset-chip" data-pp="highlight">🟨 Resaltado</button>' +
                 '</div></div>' +
                 '<div class="form-row">' +
@@ -1403,14 +1574,18 @@
                 '</div>';
 
             var bToggle = el('aePatchBorderBtn');
+            var patchPixelate = !!it.pixelate;
             bToggle.addEventListener('click', function () { bToggle.classList.toggle('active'); });
             el('aePatchPresets').addEventListener('click', function (ev) {
                 var p = ev.target.closest('[data-pp]');
                 if (!p) return;
                 var k = p.getAttribute('data-pp');
+                el('aePatchPresets').querySelectorAll('[data-pp]').forEach(function (x) { x.classList.toggle('active', x === p); });
+                patchPixelate = (k === 'pixelate');
                 if (k === 'auto') { el('aePatchCol').value = autoCol; el('aePatchOp').value = '100'; bToggle.classList.remove('active'); }
                 else if (k === 'white') { el('aePatchCol').value = '#ffffff'; el('aePatchOp').value = '100'; bToggle.classList.remove('active'); }
                 else if (k === 'redact') { el('aePatchCol').value = '#0d0f14'; el('aePatchOp').value = '100'; bToggle.classList.remove('active'); }
+                else if (k === 'pixelate') { el('aePatchOp').value = '100'; bToggle.classList.remove('active'); }
                 else if (k === 'highlight') { el('aePatchCol').value = '#fde047'; el('aePatchOp').value = '38'; bToggle.classList.remove('active'); }
             });
 
@@ -1421,11 +1596,12 @@
                 it.radius = Math.max(0, Math.min(32, parseInt(el('aePatchRad').value, 10) || 0));
                 it.borderEnabled = bToggle.classList.contains('active');
                 it.borderColor = el('aePatchBorderCol').value;
+                it.pixelate = patchPixelate;
                 it.modified = true;
                 pushHistory();
                 closeEditModal();
                 renderAll();
-                toast('Parche actualizado', 'success');
+                toast(patchPixelate ? 'Parche pixelado (Rust WASM)' : 'Parche actualizado', 'success');
             };
         }
 
@@ -1442,7 +1618,27 @@
             var sw = Math.max(8, Math.floor((it.origW != null ? it.origW : it.w) * state.width));
             var sh = Math.max(8, Math.floor((it.origH != null ? it.origH : it.h) * state.height));
             c.width = sw; c.height = sh;
-            c.getContext('2d').drawImage(state.baseCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+            var cCtx = c.getContext('2d');
+            cCtx.drawImage(state.baseCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+            // Motor Blood WASM: recorte fino de márgenes blancos sobrantes si existen
+            if (sw >= 24 && sh >= 24 && hasBlood() && typeof window.EEnigmaBlood.autoCropBounds === 'function') {
+                try {
+                    var regData = cCtx.getImageData(0, 0, sw, sh);
+                    var crop = window.EEnigmaBlood.autoCropBounds(regData.data, sw, sh, 246);
+                    if (crop && (crop.maxX - crop.minX) >= 12 && (crop.maxY - crop.minY) >= 12) {
+                        var cw = Math.min(sw, crop.maxX - crop.minX + 5);
+                        var ch = Math.min(sh, crop.maxY - crop.minY + 5);
+                        var cx0 = Math.max(0, crop.minX - 2);
+                        var cy0 = Math.max(0, crop.minY - 2);
+                        if (cw < sw - 8 || ch < sh - 8) {
+                            var trimmed = document.createElement('canvas');
+                            trimmed.width = cw; trimmed.height = ch;
+                            trimmed.getContext('2d').drawImage(c, cx0, cy0, cw, ch, 0, 0, cw, ch);
+                            c = trimmed;
+                        }
+                    }
+                } catch (cropErr) {}
+            }
             url = c.toDataURL('image/png');
         }
         var b64 = url.split(',')[1];
@@ -1455,13 +1651,13 @@
         }
     }
 
-    /* ── Zoom acotado y Gestos 60fps estables ── */
+    /* ── Zoom acotado y Gestos 60/120fps estables (rAF + cero reflow) ── */
     function clampPan() {
         if (state.zoom <= 1.01 || !dom.stageWrap) {
             state.panX = 0; state.panY = 0;
             return;
         }
-        var wr = dom.stageWrap.getBoundingClientRect();
+        var wr = cachedWrapRect || dom.stageWrap.getBoundingClientRect();
         var maxX = wr.width * (state.zoom - 1) * 0.6 + 40;
         var maxY = wr.height * (state.zoom - 1) * 0.6 + 40;
         state.panX = Math.max(-maxX, Math.min(maxX, state.panX));
@@ -1469,6 +1665,7 @@
     }
 
     function applyViewTransform() {
+        state.viewRaf = 0;
         if (!dom.stage) return;
         clampPan();
         dom.stage.style.transform = 'translate3d(' + state.panX.toFixed(1) + 'px,' + state.panY.toFixed(1) + 'px,0) scale(' + state.zoom.toFixed(3) + ')';
@@ -1478,13 +1675,19 @@
         }
     }
 
+    function scheduleViewTransform() {
+        if (state.viewRaf) return;
+        state.viewRaf = requestAnimationFrame(applyViewTransform);
+    }
+
     function resetViewTransform() {
+        cachedWrapRect = dom.stageWrap ? dom.stageWrap.getBoundingClientRect() : null;
         state.zoom = 1; state.panX = 0; state.panY = 0;
         applyViewTransform();
     }
 
-    function clientToNorm(cx, cy) {
-        var r = dom.overlay.getBoundingClientRect();
+    function clientToNorm(cx, cy, cachedRect) {
+        var r = cachedRect || dom.overlay.getBoundingClientRect();
         return {
             x: Math.max(0, Math.min(1, (cx - r.left) / Math.max(1, r.width))),
             y: Math.max(0, Math.min(1, (cy - r.top) / Math.max(1, r.height)))
@@ -1496,9 +1699,11 @@
 
         function onDown(e) {
             if (!state.open) return;
+            cachedWrapRect = dom.stageWrap ? dom.stageWrap.getBoundingClientRect() : null;
             if (e.touches && e.touches.length === 2) {
                 e.preventDefault();
                 state.drag = null;
+                clearStaticCache();
                 var t0 = e.touches[0], t1 = e.touches[1];
                 state.pinch = {
                     dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1,
@@ -1512,11 +1717,12 @@
             }
 
             var pt = (e.touches && e.touches[0]) || e;
+            var ovRect = dom.overlay ? dom.overlay.getBoundingClientRect() : null;
 
             // Modo inserción exclusivo: un toque limpio coloca el elemento exacto donde tocaste
             if (isPlacementTool(state.activeTool)) {
                 e.preventDefault();
-                var n = clientToNorm(pt.clientX, pt.clientY);
+                var n = clientToNorm(pt.clientX, pt.clientY, ovRect);
                 var kind = state.activeTool === 'add_text' ? 'text'
                     : (state.activeTool === 'add_comment' ? 'comment' : 'patch');
                 createNewItemAt(kind, n.x, n.y);
@@ -1534,8 +1740,9 @@
                     if (rit.kind === 'image' && rit.isOriginal && !rit.dataUrl) ensureOriginalImageCaptured(rit);
                     state.drag = {
                         type: 'resize', item: rit, domEl: boxDom,
-                        startNorm: clientToNorm(pt.clientX, pt.clientY),
-                        origW: rit.w, origH: rit.h, moved: false
+                        ovRect: ovRect,
+                        startNorm: clientToNorm(pt.clientX, pt.clientY, ovRect),
+                        origW: rit.w, origH: rit.h, moved: false, cachePrepared: false
                     };
                 }
                 return;
@@ -1558,8 +1765,10 @@
                 }
                 state.drag = {
                     type: 'move', item: it, domEl: box,
-                    startNorm: clientToNorm(pt.clientX, pt.clientY),
-                    origX: it.x, origY: it.y, moved: false
+                    ovRect: ovRect,
+                    othersFlat: buildOtherArchRectsFlat(it.id),
+                    startNorm: clientToNorm(pt.clientX, pt.clientY, ovRect),
+                    origX: it.x, origY: it.y, moved: false, cachePrepared: false
                 };
                 return;
             }
@@ -1586,7 +1795,7 @@
                 state.zoom = Math.max(1, Math.min(4.5, state.pinch.startZoom * (d / state.pinch.dist)));
                 state.panX = state.pinch.startPanX + (mx - state.pinch.midX);
                 state.panY = state.pinch.startPanY + (my - state.pinch.midY);
-                applyViewTransform();
+                scheduleViewTransform();
                 return;
             }
 
@@ -1596,12 +1805,12 @@
                 e.preventDefault();
                 state.panX = state.drag.startPanX + (pt.clientX - state.drag.startX);
                 state.panY = state.drag.startPanY + (pt.clientY - state.drag.startY);
-                applyViewTransform();
+                scheduleViewTransform();
                 return;
             }
 
             e.preventDefault();
-            var cur = clientToNorm(pt.clientX, pt.clientY);
+            var cur = clientToNorm(pt.clientX, pt.clientY, state.drag.ovRect);
             var dx = cur.x - state.drag.startNorm.x;
             var dy = cur.y - state.drag.startNorm.y;
             // Umbral anti-temblor (~12px) para que tocar no mueva accidentalmente
@@ -1612,28 +1821,49 @@
             if (it.kind === 'image' && it.isOriginal && !it.dataUrl) {
                 ensureOriginalImageCaptured(it);
             }
+            it.modified = true;
+            // Preparar caché estática offscreen UNA sola vez al iniciar movimiento real (60/120fps)
+            if (!state.drag.cachePrepared && it.kind !== 'comment') {
+                state.drag.cachePrepared = true;
+                prepareStaticCache(it.id);
+            }
             if (state.drag.type === 'move') {
-                it.x = Math.max(0, Math.min(0.96, state.drag.origX + dx));
-                it.y = Math.max(0, Math.min(0.96, state.drag.origY + dy));
-                it.modified = true;
+                var rawX = Math.max(0, Math.min(0.96, state.drag.origX + dx));
+                var rawY = Math.max(0, Math.min(0.96, state.drag.origY + dy));
+                // Motor Blood WASM: guías magnéticas de columnas, filas y centro de página
+                if (hasBlood() && typeof window.EEnigmaBlood.archSnapDrag === 'function') {
+                    var snapTol = Math.max(0.004, 0.009 / Math.max(1, state.zoom));
+                    var sn = window.EEnigmaBlood.archSnapDrag(rawX, rawY, it.w, it.h, state.drag.othersFlat, snapTol);
+                    if (sn) {
+                        it.x = sn.x;
+                        it.y = sn.y;
+                        archGuides.hasVx = sn.hasVx; archGuides.vx = sn.vx;
+                        archGuides.hasHy = sn.hasHy; archGuides.hy = sn.hy;
+                    } else {
+                        it.x = rawX; it.y = rawY; clearArchGuides();
+                    }
+                } else {
+                    it.x = rawX; it.y = rawY;
+                }
                 if (state.drag.domEl) {
                     state.drag.domEl.style.left = (it.x * 100) + '%';
                     state.drag.domEl.style.top = (it.y * 100) + '%';
                 }
             } else if (state.drag.type === 'resize') {
+                clearArchGuides();
                 it.w = Math.max(0.04, Math.min(1 - it.x, state.drag.origW + dx));
                 it.h = Math.max(0.025, Math.min(1 - it.y, state.drag.origH + dy));
-                it.modified = true;
                 if (state.drag.domEl) {
                     state.drag.domEl.style.width = (it.w * 100) + '%';
                     state.drag.domEl.style.height = (it.h * 100) + '%';
                 }
             }
-            scheduleCanvasRender();
+            if (it.kind !== 'comment') scheduleCanvasRender();
         }
 
         function onUp() {
             state.pinch = null;
+            clearStaticCache();
             if (!state.drag) return;
             var d = state.drag;
             state.drag = null;
@@ -1745,6 +1975,7 @@
         var page = api().getPage ? api().getPage(state.pageIndex) : null;
         if (!page || !state.baseCanvas) return 0;
 
+        clearStaticCache();
         renderCanvas();
         var cleanItems = cloneItems(state.items);
         var outCanvas = document.createElement('canvas');
@@ -1799,6 +2030,11 @@
     function close() {
         cancelActiveInteraction();
         closeEditModal();
+        if (staticCacheCanvas) { staticCacheCanvas.width = 1; staticCacheCanvas.height = 1; }
+        if (window.EEnigmaTurbo && typeof window.EEnigmaTurbo.clearArchPageBuffer === 'function') {
+            window.EEnigmaTurbo.clearArchPageBuffer();
+        }
+        cachedWrapRect = null;
         state.open = false;
         state.ocrBusy = false;
         state.ocrToken++;

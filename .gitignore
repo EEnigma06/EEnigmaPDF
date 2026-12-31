@@ -3,6 +3,8 @@
 build/
 app/build/
 captures/
+rust_turbo/target/
+blood_accel/.blood/
 
 # IDE & Kotlin local state
 .acside/

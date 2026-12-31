@@ -66,8 +66,8 @@
             document.removeEventListener('touchstart', unlock, true);
             document.removeEventListener('click', unlock, true);
         }
-        document.addEventListener('pointerdown', unlock, true);
-        document.addEventListener('touchstart', unlock, true);
+        document.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+        document.addEventListener('touchstart', unlock, { capture: true, passive: true });
         document.addEventListener('click', unlock, true);
     })();
 

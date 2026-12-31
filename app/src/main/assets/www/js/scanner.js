@@ -829,11 +829,20 @@
     }
 
     /* ── Filtros profesionales estilo Microsoft Lens (Eliminación de sombras + Realce) ── */
-    function buildBackgroundIllumination(srcCanvas) {
+    function buildBackgroundIllumination(srcCanvas, srcRgba) {
         if (srcCanvas.__bgIllumCache && srcCanvas.__bgIllumCache.length === srcCanvas.width * srcCanvas.height * 4) {
             return srcCanvas.__bgIllumCache;
         }
-        // Estima la iluminación de fondo (sombras) bajando resolución y suavizando
+        // Ruta ultrarrápida Rust WebAssembly (cero canvases temporales ni ctx.filter)
+        if (srcRgba && window.EEnigmaTurbo && window.EEnigmaTurbo.isReady() &&
+            typeof window.EEnigmaTurbo.buildBgIllumination === 'function') {
+            var wasmBg = window.EEnigmaTurbo.buildBgIllumination(srcRgba, srcCanvas.width, srcCanvas.height, 3);
+            if (wasmBg && wasmBg.length === srcRgba.length) {
+                srcCanvas.__bgIllumCache = wasmBg;
+                return wasmBg;
+            }
+        }
+        // Fallback Canvas JS: estima la iluminación de fondo (sombras) bajando resolución y suavizando
         var bw = 64;
         var bh = Math.max(32, Math.round(srcCanvas.height * (bw / srcCanvas.width)));
         var small = document.createElement('canvas');
@@ -864,12 +873,16 @@
         var imgData = g.getImageData(0, 0, w, h);
         var d = imgData.data;
         var bg = (filterId === 'magic' || filterId === 'doc_bw' || filterId === 'whiteboard')
-            ? buildBackgroundIllumination(warpedCanvas)
+            ? buildBackgroundIllumination(warpedCanvas, d)
             : null;
 
-        // Aceleración Rust WebAssembly in-place
+        // Aceleración Rust WebAssembly in-place (LUT + realce de texto)
         if (window.EEnigmaTurbo && window.EEnigmaTurbo.isReady() &&
             window.EEnigmaTurbo.applyLensFilter(d, bg, w, h, filterId, bright, contr)) {
+            if ((filterId === 'magic' || filterId === 'doc_bw') &&
+                typeof window.EEnigmaTurbo.applyUnsharpMask === 'function') {
+                window.EEnigmaTurbo.applyUnsharpMask(d, w, h, filterId === 'doc_bw' ? 0.55 : 0.35, 8);
+            }
             g.putImageData(imgData, 0, 0);
             return out;
         }

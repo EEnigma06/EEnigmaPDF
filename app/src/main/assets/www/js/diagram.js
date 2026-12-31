@@ -111,6 +111,61 @@
     var activeHandleRefs = null;    // Referencias persistentes para actualizar esquinas in-place sin perder eventos táctiles
     var defaultEdgeOpts = { style: 'curve', lineStyle: 'solid', arrow: 'end', strokeW: 2.6, color: '' };
 
+    // Caché de referencias SVG y buffers planos para Motor Dual (Rust + Blood WASM) a 60/120fps
+    var edgeDomCache = {};          // edgeId -> { g, hitPath, visPath, dotEl, diamondEl, lblRect, lblText, style }
+    var nodeDomCache = {};          // nodeId -> <g>
+    var dgNodeIdxMap = {};          // nodeId -> index en `nodes`
+    var dgNodesFlat5 = new Float32Array(256 * 5);
+    var dgEdgesFlat3 = new Uint32Array(256 * 3);
+    var cachedStageRect = null;
+    var pinchRaf = 0;
+    var suppressCulling = false;
+
+    function hasRust() { return !!(window.EEnigmaTurbo && window.EEnigmaTurbo.isReady && window.EEnigmaTurbo.isReady()); }
+    function hasBlood() { return !!(window.EEnigmaBlood && window.EEnigmaBlood.isReady && window.EEnigmaBlood.isReady()); }
+
+    function shapeToCode(s) { return s === 'diamond' ? 1 : (s === 'circle' ? 2 : 0); }
+    function edgeStyleToCode(st) {
+        return st === 'ortho' ? 1 : (st === 'step' ? 2 : (st === 'straight' ? 3 : (st === 'arc' ? 4 : 0)));
+    }
+    function formatEdgePathFromBatch(style, buf, off) {
+        var p1x = buf[off], p1y = buf[off + 1], p2x = buf[off + 2], p2y = buf[off + 3];
+        var c1x = buf[off + 4], c1y = buf[off + 5], c2x = buf[off + 6], c2y = buf[off + 7];
+        if (style === 'straight') {
+            return 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' L ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1);
+        }
+        if (style === 'step') {
+            return 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' L ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' L ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1);
+        }
+        if (style === 'ortho') {
+            return 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' L ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' L ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' L ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1);
+        }
+        if (style === 'arc') {
+            return 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' Q ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1);
+        }
+        return 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' C ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1);
+    }
+
+    function applyViewportCulling() {
+        if (suppressCulling || !stageEl || nodes.length < 24 || !hasBlood() || typeof window.EEnigmaBlood.diagramViewportCull !== 'function') return;
+        var r = cachedStageRect || stageEl.getBoundingClientRect();
+        if (!r || r.width < 10 || r.height < 10) return;
+        var invS = 1 / Math.max(0.2, cam.scale);
+        var vx0 = -cam.x * invS, vy0 = -cam.y * invS;
+        var vx1 = (r.width - cam.x) * invS, vy1 = (r.height - cam.y) * invS;
+        var cull = window.EEnigmaBlood.diagramViewportCull(nodes, vx0, vy0, vx1, vy1, 220 * invS);
+        if (!cull || !cull.mask) return;
+        var mask = cull.mask;
+        for (var i = 0; i < nodes.length; i++) {
+            var nd = nodes[i];
+            var el = nodeDomCache[nd.id];
+            if (!el) continue;
+            var keepVis = mask[i] === 1 || isNodeSelected(nd.id);
+            var want = keepVis ? '' : 'none';
+            if (el.style.display !== want) el.style.display = want;
+        }
+    }
+
     var cam = { x: 0, y: 0, scale: 1 };
     var historyStack = [];
     var historyPos = -1;
@@ -592,6 +647,61 @@
                 });
             });
             edges.forEach(function (e) { e.style = 'curve'; });
+        } else if (mode === 'organic') {
+            // Motor físico Force-Directed + anti-solapamiento acelerado en Blood WebAssembly
+            var ordered = [rootNode];
+            movable.forEach(function (n) { if (n.id !== rootNode.id) ordered.push(n); });
+            var idxMap = {};
+            ordered.forEach(function (n, idx) {
+                idxMap[n.id] = idx;
+                if (idx === 0) { n.x = 0; n.y = 0; }
+                else {
+                    var ang0 = (idx / Math.max(1, ordered.length - 1)) * Math.PI * 2;
+                    var rad0 = 180 + (idx % 3) * 95;
+                    n.x = Math.cos(ang0) * rad0;
+                    n.y = Math.sin(ang0) * rad0;
+                }
+            });
+            var edgePairs = [];
+            edges.forEach(function (e) {
+                if (idxMap[e.from] !== undefined && idxMap[e.to] !== undefined) {
+                    edgePairs.push(idxMap[e.from], idxMap[e.to]);
+                }
+            });
+            var usedBlood = false;
+            if (window.EEnigmaBlood && window.EEnigmaBlood.isReady() &&
+                window.EEnigmaBlood.relaxDiagram(ordered, edgePairs, 70, 82000, 260)) {
+                usedBlood = true;
+            } else {
+                // Fallback JS suave si el módulo opcional Blood aún no cargó
+                for (var it = 0; it < 36; it++) {
+                    var t = 1 - (it / 36) * 0.7;
+                    for (var a = 0; a < ordered.length; a++) {
+                        for (var b = a + 1; b < ordered.length; b++) {
+                            var dx = ordered[b].x - ordered[a].x, dy = ordered[b].y - ordered[a].y;
+                            var d2 = dx * dx + dy * dy + 25, dist = Math.sqrt(d2);
+                            var f = Math.min(36 * t, (72000 / d2) * t);
+                            var fx = (dx / dist) * f, fy = (dy / dist) * f;
+                            if (a === 0) { ordered[b].x += fx; ordered[b].y += fy; }
+                            else { ordered[a].x -= fx * 0.5; ordered[a].y -= fy * 0.5; ordered[b].x += fx * 0.5; ordered[b].y += fy * 0.5; }
+                        }
+                    }
+                    for (var ep = 0; ep < edgePairs.length; ep += 2) {
+                        var u = ordered[edgePairs[ep]], v = ordered[edgePairs[ep + 1]];
+                        var edx = v.x - u.x, edy = v.y - u.y, ed = Math.sqrt(edx * edx + edy * edy + 1);
+                        var pull = Math.max(-32, Math.min(32, (ed - 260) * 0.09 * t));
+                        var px = (edx / ed) * pull, py = (edy / ed) * pull;
+                        if (edgePairs[ep] === 0) { v.x -= px; v.y -= py; }
+                        else if (edgePairs[ep + 1] === 0) { u.x += px; u.y += py; }
+                        else { u.x += px * 0.5; u.y += py * 0.5; v.x -= px * 0.5; v.y -= py * 0.5; }
+                    }
+                }
+            }
+            ordered.forEach(function (n) { n.x = snap(n.x); n.y = snap(n.y); });
+            edges.forEach(function (e) { e.style = 'curve'; });
+            pushHistory(); renderAll(); fitToView(); playFx('xp');
+            toast(usedBlood ? 'Distribución orgánica aplicada (Blood WASM)' : 'Distribución orgánica aplicada', 'success');
+            return;
         } else { // radial balanceado derecha/izquierda
             rootNode.x = 0; rootNode.y = 0;
             var mainCh = children[rootNode.id], rightS = [], leftS = [];
@@ -613,8 +723,19 @@
             edges.forEach(function (e) { e.style = 'curve'; });
         }
 
+        // Pulido anti-solapamiento AABB en Blood WASM para todos los layouts densos
+        if (movable.length >= 4 && window.EEnigmaBlood && window.EEnigmaBlood.isReady()) {
+            var sepList = [rootNode];
+            movable.forEach(function (n) { if (n.id !== rootNode.id) sepList.push(n); });
+            var sepPad = (mode === 'vertical' || mode === 'horizontal') ? 18 : 24;
+            var sepPasses = (mode === 'circle' || mode === 'radial') ? 10 : 5;
+            if (window.EEnigmaBlood.separateDiagram(sepList, sepPad, sepPasses)) {
+                sepList.forEach(function (n) { n.x = snap(n.x); n.y = snap(n.y); });
+            }
+        }
+
         pushHistory(); renderAll(); fitToView(); playFx('xp');
-        var labels = { radial: 'Mapa Radial', vertical: 'Árbol Vertical', horizontal: 'Árbol Horizontal', circle: 'Órbita Circular' };
+        var labels = { radial: 'Mapa Radial', vertical: 'Árbol Vertical', horizontal: 'Árbol Horizontal', circle: 'Órbita Circular', organic: 'Orgánico Físico' };
         toast('Distribución aplicada: ' + (labels[mode] || mode), 'success');
     }
 
@@ -754,6 +875,7 @@
             { id: 'vertical',   name: 'Árbol Vertical (ISO)',  desc: 'De arriba hacia abajo con conectores ortogonales 90°' },
             { id: 'horizontal', name: 'Árbol Horizontal',      desc: 'De izquierda a derecha con curvas suaves' },
             { id: 'circle',     name: 'Órbita Circular',       desc: 'Distribuye conceptos alrededor del tema central' },
+            { id: 'organic',    name: 'Orgánico Físico (Blood WASM)', desc: 'Motor de fuerzas y anti-colisiones acelerado en paralelo' },
             { id: 'grid',       name: 'Cuadrícula Simétrica',  desc: 'Alinea todos los bloques en filas y columnas exactas' }
         ];
         var html = '<div class="dg-tpl-list">' + opts.map(function (o) {
@@ -1261,6 +1383,7 @@
         if (!vpGroup) return;
         vpGroup.setAttribute('transform', 'translate(' + cam.x.toFixed(1) + ',' + cam.y.toFixed(1) + ') scale(' + cam.scale.toFixed(3) + ')');
         if (zoomLabelEl) zoomLabelEl.textContent = Math.round(cam.scale * 100) + '%';
+        if (nodes.length >= 24) applyViewportCulling();
         if (!isInteracting) {
             if (selectedNodeIds.length) renderHandles();
             positionQuickFloat();
@@ -1361,7 +1484,8 @@
         var isSel = e.id === selectedEdgeId;
         var col = isSel ? '#F59E0B' : (e.color || th.edge);
         var g = svgElNew('g', { 'data-edge-id': e.id, class: 'dg-edge-g' });
-        g.appendChild(svgElNew('path', { d: geom.d, fill: 'none', stroke: 'transparent', 'stroke-width': 24, class: 'dg-edge-hit' }));
+        var hitPath = svgElNew('path', { d: geom.d, fill: 'none', stroke: 'transparent', 'stroke-width': 24, class: 'dg-edge-hit' });
+        g.appendChild(hitPath);
 
         var customMk = (!isSel && e.color) ? ensureColorMarkers(e.color) : null;
         var mkEnd = isSel ? 'url(#dgArrowSel)' : (customMk ? customMk.end : 'url(#dgArrowEnd)');
@@ -1374,24 +1498,34 @@
             pA['marker-end'] = mkEnd;
         }
         if (e.arrow === 'both') pA['marker-start'] = mkStart;
-        g.appendChild(svgElNew('path', pA));
+        var visPath = svgElNew('path', pA);
+        g.appendChild(visPath);
 
+        var dotEl = null, diamondEl = null, lblRect = null, lblText = null, lw = 0;
         if (e.arrow === 'dot') {
-            g.appendChild(svgElNew('circle', { cx: geom.p1.x, cy: geom.p1.y, r: 4.8, fill: col, 'pointer-events': 'none' }));
+            dotEl = svgElNew('circle', { cx: geom.p1.x, cy: geom.p1.y, r: 4.8, fill: col, 'pointer-events': 'none' });
+            g.appendChild(dotEl);
         } else if (e.arrow === 'diamond') {
             var dR = 6.5, px = geom.p1.x, py = geom.p1.y;
-            g.appendChild(svgElNew('polygon', {
+            diamondEl = svgElNew('polygon', {
                 points: px + ',' + (py - dR) + ' ' + (px + dR) + ',' + py + ' ' + px + ',' + (py + dR) + ' ' + (px - dR) + ',' + py,
                 fill: col, stroke: th.bg, 'stroke-width': 1.2, 'pointer-events': 'none'
-            }));
+            });
+            g.appendChild(diamondEl);
         }
         if (e.label) {
-            var lw = Math.max(40, e.label.length * 7.8 + 18);
-            g.appendChild(svgElNew('rect', { x: geom.lx - lw / 2, y: geom.ly - 13, width: lw, height: 26, rx: 13, fill: th.labelBg, stroke: col, 'stroke-width': 1.6 }));
-            var lt = svgElNew('text', { x: geom.lx, y: geom.ly + 4.2, 'text-anchor': 'middle', fill: th.labelText, 'font-size': 12, 'font-weight': '700', 'font-family': 'sans-serif' });
-            lt.textContent = e.label;
-            g.appendChild(lt);
+            lw = Math.max(40, e.label.length * 7.8 + 18);
+            lblRect = svgElNew('rect', { x: geom.lx - lw / 2, y: geom.ly - 13, width: lw, height: 26, rx: 13, fill: th.labelBg, stroke: col, 'stroke-width': 1.6 });
+            g.appendChild(lblRect);
+            lblText = svgElNew('text', { x: geom.lx, y: geom.ly + 4.2, 'text-anchor': 'middle', fill: th.labelText, 'font-size': 12, 'font-weight': '700', 'font-family': 'sans-serif' });
+            lblText.textContent = e.label;
+            g.appendChild(lblText);
         }
+        edgeDomCache[e.id] = {
+            g: g, hitPath: hitPath, visPath: visPath,
+            dotEl: dotEl, diamondEl: diamondEl,
+            lblRect: lblRect, lblText: lblText, lblW: lw
+        };
         return g;
     }
 
@@ -1399,24 +1533,129 @@
         if (!n) return;
         var container = n.shape === 'group' ? groupsLayer : nodesGroup;
         if (!container) return;
-        var old = container.querySelector('[data-node-id="' + n.id + '"]');
+        var old = nodeDomCache[n.id] || container.querySelector('[data-node-id="' + n.id + '"]');
         var tmp = document.createDocumentFragment();
         var fresh = renderNodeInto(tmp, n, false);
         if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
         else container.appendChild(fresh);
+        nodeDomCache[n.id] = fresh;
     }
 
     function refreshAffectedEdges(idMap) {
-        if (!edgesGroup) return;
+        if (!edgesGroup || !edges.length) return;
         var th = SHEET_THEMES[sheetTheme] || SHEET_THEMES.dots;
+
+        // Recolectar conectores afectados
+        var affected = [];
         for (var i = 0; i < edges.length; i++) {
             var e = edges[i];
             if (idMap && !idMap[e.from] && !idMap[e.to]) continue;
-            var old = edgesGroup.querySelector('[data-edge-id="' + e.id + '"]');
-            var fresh = buildEdgeEl(e, th);
-            if (!fresh) continue;
-            if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
-            else edgesGroup.appendChild(fresh);
+            affected.push(e);
+        }
+        if (!affected.length) return;
+
+        // Motor Rust WASM + mutación SVG IN-PLACE (cero createElementNS / cero replaceChild durante drag/resize)
+        if (hasRust() && typeof window.EEnigmaTurbo.computeDiagramEdgesBatch === 'function') {
+            var nc = nodes.length;
+            if (dgNodesFlat5.length < nc * 5) dgNodesFlat5 = new Float32Array(Math.max(nc * 5, dgNodesFlat5.length * 2));
+            dgNodeIdxMap = {};
+            for (var ni = 0; ni < nc; ni++) {
+                var nd = nodes[ni];
+                dgNodeIdxMap[nd.id] = ni;
+                var no = ni * 5;
+                dgNodesFlat5[no] = nd.x;
+                dgNodesFlat5[no + 1] = nd.y;
+                dgNodesFlat5[no + 2] = nd.w;
+                dgNodesFlat5[no + 3] = nd.h;
+                dgNodesFlat5[no + 4] = shapeToCode(nd.shape);
+            }
+            var ec = affected.length;
+            if (dgEdgesFlat3.length < ec * 3) dgEdgesFlat3 = new Uint32Array(Math.max(ec * 3, dgEdgesFlat3.length * 2));
+            var validEdges = [];
+            for (var ei = 0; ei < ec; ei++) {
+                var ae = affected[ei];
+                var fi = dgNodeIdxMap[ae.from], ti = dgNodeIdxMap[ae.to];
+                if (fi === undefined || ti === undefined) continue;
+                var eo = validEdges.length * 3;
+                dgEdgesFlat3[eo] = fi;
+                dgEdgesFlat3[eo + 1] = ti;
+                dgEdgesFlat3[eo + 2] = edgeStyleToCode(ae.style);
+                validEdges.push(ae);
+            }
+            if (validEdges.length > 0) {
+                var batch = window.EEnigmaTurbo.computeDiagramEdgesBatch(
+                    dgNodesFlat5.subarray(0, nc * 5), nc,
+                    dgEdgesFlat3.subarray(0, validEdges.length * 3), validEdges.length
+                );
+                if (batch) {
+                    for (var bi = 0; bi < validEdges.length; bi++) {
+                        var oo = bi * 12;
+                        if (batch[oo + 11] < 0.5) continue;
+                        var ve = validEdges[bi];
+                        var ref = edgeDomCache[ve.id];
+                        if (ref && ref.visPath && ref.visPath.parentNode) {
+                            var dStr = formatEdgePathFromBatch(ve.style, batch, oo);
+                            ref.hitPath.setAttribute('d', dStr);
+                            ref.visPath.setAttribute('d', dStr);
+                            var p1x = batch[oo], p1y = batch[oo + 1];
+                            if (ref.dotEl) {
+                                ref.dotEl.setAttribute('cx', p1x);
+                                ref.dotEl.setAttribute('cy', p1y);
+                            }
+                            if (ref.diamondEl) {
+                                var dR = 6.5;
+                                ref.diamondEl.setAttribute('points',
+                                    p1x + ',' + (p1y - dR) + ' ' + (p1x + dR) + ',' + p1y + ' ' + p1x + ',' + (p1y + dR) + ' ' + (p1x - dR) + ',' + p1y);
+                            }
+                            if (ref.lblRect && ref.lblText) {
+                                var lx = batch[oo + 8], ly = batch[oo + 9];
+                                ref.lblRect.setAttribute('x', lx - ref.lblW / 2);
+                                ref.lblRect.setAttribute('y', ly - 13);
+                                ref.lblText.setAttribute('x', lx);
+                                ref.lblText.setAttribute('y', ly + 4.2);
+                            }
+                        } else {
+                            var old0 = edgesGroup.querySelector('[data-edge-id="' + ve.id + '"]');
+                            var fresh0 = buildEdgeEl(ve, th);
+                            if (fresh0) {
+                                if (old0 && old0.parentNode) old0.parentNode.replaceChild(fresh0, old0);
+                                else edgesGroup.appendChild(fresh0);
+                            }
+                        }
+                    }
+                    return;
+                }
+            }
+        }
+
+        // Fallback JS in-place
+        for (var fi2 = 0; fi2 < affected.length; fi2++) {
+            var ef = affected[fi2];
+            var ref2 = edgeDomCache[ef.id];
+            var aN = getNode(ef.from), bN = getNode(ef.to);
+            if (ref2 && ref2.visPath && ref2.visPath.parentNode && aN && bN) {
+                var gm = computeEdgeGeom(ef, aN, bN);
+                ref2.hitPath.setAttribute('d', gm.d);
+                ref2.visPath.setAttribute('d', gm.d);
+                if (ref2.dotEl) { ref2.dotEl.setAttribute('cx', gm.p1.x); ref2.dotEl.setAttribute('cy', gm.p1.y); }
+                if (ref2.diamondEl) {
+                    var dr2 = 6.5;
+                    ref2.diamondEl.setAttribute('points',
+                        gm.p1.x + ',' + (gm.p1.y - dr2) + ' ' + (gm.p1.x + dr2) + ',' + gm.p1.y + ' ' + gm.p1.x + ',' + (gm.p1.y + dr2) + ' ' + (gm.p1.x - dr2) + ',' + gm.p1.y);
+                }
+                if (ref2.lblRect && ref2.lblText) {
+                    ref2.lblRect.setAttribute('x', gm.lx - ref2.lblW / 2);
+                    ref2.lblRect.setAttribute('y', gm.ly - 13);
+                    ref2.lblText.setAttribute('x', gm.lx);
+                    ref2.lblText.setAttribute('y', gm.ly + 4.2);
+                }
+            } else {
+                var old = edgesGroup.querySelector('[data-edge-id="' + ef.id + '"]');
+                var fresh = buildEdgeEl(ef, th);
+                if (!fresh) continue;
+                if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
+                else edgesGroup.appendChild(fresh);
+            }
         }
     }
 
@@ -1618,22 +1857,37 @@
         groupsLayer.innerHTML = '';
         edgesGroup.innerHTML = '';
         nodesGroup.innerHTML = '';
+        edgeDomCache = {};
+        nodeDomCache = {};
 
         // 1. Contenedores / Grupos al fondo
-        nodes.forEach(function (n) {
-            if (n.shape === 'group') renderNodeInto(groupsLayer, n, false);
-        });
+        var grpFrag = document.createDocumentFragment();
+        var ndFrag = document.createDocumentFragment();
+        var edFrag = document.createDocumentFragment();
+
+        for (var gi = 0; gi < nodes.length; gi++) {
+            var gn = nodes[gi];
+            if (gn.shape === 'group') {
+                nodeDomCache[gn.id] = renderNodeInto(grpFrag, gn, false);
+            }
+        }
+        groupsLayer.appendChild(grpFrag);
 
         // 2. Conectores
-        edges.forEach(function (e) {
-            var el = buildEdgeEl(e, th);
-            if (el) edgesGroup.appendChild(el);
-        });
+        for (var ei = 0; ei < edges.length; ei++) {
+            var el = buildEdgeEl(edges[ei], th);
+            if (el) edFrag.appendChild(el);
+        }
+        edgesGroup.appendChild(edFrag);
 
         // 3. Nodos regulares encima
-        nodes.forEach(function (n) {
-            if (n.shape !== 'group') renderNodeInto(nodesGroup, n, false);
-        });
+        for (var ni = 0; ni < nodes.length; ni++) {
+            var nn = nodes[ni];
+            if (nn.shape !== 'group') {
+                nodeDomCache[nn.id] = renderNodeInto(ndFrag, nn, false);
+            }
+        }
+        nodesGroup.appendChild(ndFrag);
 
         // 4. Guías inteligentes láser de alineación
         renderGuidesOnly();
@@ -1679,14 +1933,20 @@
         quickFloatEl.style.top = sy.toFixed(0) + 'px';
     }
 
-    /* ── Minimapa Interactivo en Vivo ── */
+    /* ── Minimapa Interactivo en Vivo (bounds acelerados por Blood WASM) ── */
     function renderMinimap() {
         if (!minimapVisible || !minimapSvgEl || !stageEl || !nodes.length) return;
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        nodes.forEach(function (n) {
-            minX = Math.min(minX, n.x - n.w / 2); maxX = Math.max(maxX, n.x + n.w / 2);
-            minY = Math.min(minY, n.y - n.h / 2); maxY = Math.max(maxY, n.y + n.h / 2);
-        });
+        var bf = (hasBlood() && typeof window.EEnigmaBlood.diagramBoundsFit === 'function')
+            ? window.EEnigmaBlood.diagramBoundsFit(nodes, 300, 200, 120, 0.1, 2.0) : null;
+        if (bf) {
+            minX = bf.minX; minY = bf.minY; maxX = bf.maxX; maxY = bf.maxY;
+        } else {
+            nodes.forEach(function (n) {
+                minX = Math.min(minX, n.x - n.w / 2); maxX = Math.max(maxX, n.x + n.w / 2);
+                minY = Math.min(minY, n.y - n.h / 2); maxY = Math.max(maxY, n.y + n.h / 2);
+            });
+        }
         var pad = 120;
         minX -= pad; minY -= pad; maxX += pad; maxY += pad;
         var bw = Math.max(300, maxX - minX), bh = Math.max(200, maxY - minY);
@@ -1703,7 +1963,7 @@
             html += '<rect x="' + (n.x - n.w / 2) + '" y="' + (n.y - n.h / 2) + '" width="' + n.w + '" height="' + n.h + '" rx="16" fill="' + col + '" opacity="' + (n.shape === 'group' ? '0.3' : '0.92') + '"/>';
         });
         // Rectángulo de cámara actual
-        var r = stageEl.getBoundingClientRect();
+        var r = cachedStageRect || stageEl.getBoundingClientRect();
         if (r.width > 10 && r.height > 10) {
             var vx = -cam.x / cam.scale, vy = -cam.y / cam.scale, vw = r.width / cam.scale, vh = r.height / cam.scale;
             html += '<rect x="' + vx.toFixed(0) + '" y="' + vy.toFixed(0) + '" width="' + vw.toFixed(0) + '" height="' + vh.toFixed(0) + '" fill="rgba(245,158,11,0.12)" stroke="#F59E0B" stroke-width="16"/>';
@@ -1715,6 +1975,18 @@
         if (!stageEl || !nodes.length) return;
         var rect = stageEl.getBoundingClientRect();
         if (rect.width < 20 || rect.height < 20) return;
+        cachedStageRect = rect;
+        // Motor Blood WASM: cálculo de límites + encuadre óptimo de cámara en 1 pasada
+        if (hasBlood() && typeof window.EEnigmaBlood.diagramBoundsFit === 'function') {
+            var fit = window.EEnigmaBlood.diagramBoundsFit(nodes, rect.width, rect.height, 72, 0.30, 1.45);
+            if (fit && isFinite(fit.scale)) {
+                cam.scale = fit.scale;
+                cam.x = fit.camX;
+                cam.y = fit.camY;
+                updateViewportTransform();
+                return;
+            }
+        }
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         nodes.forEach(function (n) {
             minX = Math.min(minX, n.x - n.w / 2); maxX = Math.max(maxX, n.x + n.w / 2);
@@ -1758,6 +2030,18 @@
         });
         nodes.push(ch);
         edges.push(normalizeEdge({ from: par.id, to: ch.id, style: isVert ? 'ortho' : 'curve', arrow: isVert ? 'end' : 'dot' }));
+        // Motor Blood WASM: separación suave automática si la nueva rama roza un nodo existente
+        if (hasBlood() && typeof window.EEnigmaBlood.separateDiagram === 'function') {
+            var sepNonGroup = [par];
+            for (var si = 0; si < nodes.length; si++) {
+                var sn = nodes[si];
+                if (sn.id !== par.id && sn.shape !== 'group' && !sn.locked) sepNonGroup.push(sn);
+            }
+            if (sepNonGroup.length >= 2) {
+                window.EEnigmaBlood.separateDiagram(sepNonGroup, 20, 4);
+                ch.x = snap(ch.x); ch.y = snap(ch.y);
+            }
+        }
         setSelection([ch.id]); selectedEdgeId = null;
         pushHistory(); renderAll(); renderInspector(); playFx('stamp'); vib(12);
     }
@@ -2383,6 +2667,7 @@
 
         var pIds = selectedNodeIds.slice(), pE = selectedEdgeId, pC = connectSourceId, pM = marqueeRect;
         selectedNodeIds = []; selectedNodeId = null; selectedEdgeId = null; connectSourceId = null; activeGuides = []; marqueeRect = null;
+        suppressCulling = true;
         renderAll();
 
         var bgPat = '';
@@ -2422,6 +2707,7 @@
                 groupsLayer.innerHTML + edgesGroup.innerHTML + nodesGroup.innerHTML +
             '</g></svg>';
 
+        suppressCulling = false;
         setSelection(pIds); selectedEdgeId = pE; connectSourceId = pC; marqueeRect = pM;
         renderAll();
         return { svg: svgStr, bg: th.bg };
@@ -2444,6 +2730,18 @@
                     ctx.fillStyle = built.bg;
                     ctx.fillRect(0, 0, W, H);
                     ctx.drawImage(im, 0, 0, W, H);
+                    // Post-procesado Dual-Engine para nitidez de imprenta (Rust Unsharp + Blood luma check)
+                    if (hasRust() && typeof window.EEnigmaTurbo.applyUnsharpMask === 'function') {
+                        try {
+                            var exImg = ctx.getImageData(0, 0, W, H);
+                            if (hasBlood() && typeof window.EEnigmaBlood.pageLumaStats === 'function') {
+                                window.EEnigmaBlood.pageLumaStats(exImg.data);
+                            }
+                            if (window.EEnigmaTurbo.applyUnsharpMask(exImg.data, W, H, 0.22, 6)) {
+                                ctx.putImageData(exImg, 0, 0);
+                            }
+                        } catch (hdErr) {}
+                    }
                     var dataUrl = c.toDataURL(mime || 'image/jpeg', 0.95);
                     URL.revokeObjectURL(url);
                     resolve({ dataUrl: dataUrl, width: W, height: H });
@@ -2536,10 +2834,35 @@
         inp.click();
     }
 
-    /* ── Interacción Táctil 60fps + Guías Láser Magnéticas + Multi-Selección + 4 Esquinas ── */
-    function computeSmartGuidesForBox(box, movingIdMap, rawDx, rawDy) {
+    /* ── Interacción Táctil 60/120fps + Guías Láser Rust WASM + Multi-Selección + 4 Esquinas ── */
+    function buildOthersFlat4(movingIdMap) {
+        var cnt = 0;
+        for (var i = 0; i < nodes.length; i++) {
+            if (!movingIdMap[nodes[i].id]) cnt++;
+        }
+        if (!cnt) return { flat: null, count: 0 };
+        var arr = new Float32Array(cnt * 4);
+        var k = 0;
+        for (var j = 0; j < nodes.length; j++) {
+            var o = nodes[j];
+            if (movingIdMap[o.id]) continue;
+            arr[k++] = o.x;
+            arr[k++] = o.y;
+            arr[k++] = o.w;
+            arr[k++] = o.h;
+        }
+        return { flat: arr, count: cnt };
+    }
+
+    function computeSmartGuidesForBox(box, movingIdMap, rawDx, rawDy, prebuiltOthers) {
         if (!snapToGrid) return { dx: rawDx, dy: rawDy, guides: [] };
         var tol = clamp(7 / Math.max(0.25, cam.scale), 4, 14);
+        // Motor Rust WASM: alineación láser magnética sin asignaciones GC por cuadro
+        if (hasRust() && typeof window.EEnigmaTurbo.computeSmartGuides === 'function') {
+            var oth = prebuiltOthers || buildOthersFlat4(movingIdMap);
+            var rGuides = window.EEnigmaTurbo.computeSmartGuides(box, oth.flat, oth.count, rawDx, rawDy, tol);
+            if (rGuides) return rGuides;
+        }
         var bestDx = rawDx, bestDy = rawDy;
         var minErrX = tol + 1, minErrY = tol + 1;
         var guideX = null, guideY = null;
@@ -2553,10 +2876,7 @@
             var oL = o.x - o.w / 2, oR = o.x + o.w / 2;
             var oT = o.y - o.h / 2, oB = o.y + o.h / 2;
 
-            // Alineación vertical (centro con centro, izquierda con izquierda, derecha con derecha)
-            var xPairs = [
-                [mCx, o.x], [mL, oL], [mR, oR]
-            ];
+            var xPairs = [[mCx, o.x], [mL, oL], [mR, oR]];
             for (var xi = 0; xi < xPairs.length; xi++) {
                 var ex = Math.abs(xPairs[xi][0] - xPairs[xi][1]);
                 if (ex < minErrX) {
@@ -2565,10 +2885,7 @@
                     guideX = xPairs[xi][1];
                 }
             }
-            // Alineación horizontal (centro con centro, arriba con arriba, abajo con abajo)
-            var yPairs = [
-                [mCy, o.y], [mT, oT], [mB, oB]
-            ];
+            var yPairs = [[mCy, o.y], [mT, oT], [mB, oB]];
             for (var yi = 0; yi < yPairs.length; yi++) {
                 var ey = Math.abs(yPairs[yi][0] - yPairs[yi][1]);
                 if (ey < minErrY) {
@@ -2591,6 +2908,8 @@
         var dragSnaps = null;      // [{ node, x, y, el }]
         var dragIdMap = null;
         var dragStartBox = null;
+        var dragOthersCache = null;
+        var marqueeNodesFlat = null;
         var dragMovesSelection = true;
         var lastDragDx = 0, lastDragDy = 0;
         var resizeSnapSingle = null;
@@ -2626,6 +2945,7 @@
                 dragSnaps.push({ node: n, x: n.x, y: n.y, el: el });
             });
             dragStartBox = getSelectionBounds(unlocked);
+            dragOthersCache = buildOthersFlat4(dragIdMap);
             dragMovesSelection = movesSel !== false;
             lastDragDx = 0; lastDragDy = 0;
             mode = 'dragNodes';
@@ -2766,6 +3086,13 @@
             if (multiSelectMode) {
                 var wp0 = screenToWorld(cx, cy);
                 marqueeRect = { x0: wp0.x, y0: wp0.y, x1: wp0.x, y1: wp0.y };
+                marqueeNodesFlat = new Float32Array(nodes.length * 4);
+                for (var mni = 0; mni < nodes.length; mni++) {
+                    marqueeNodesFlat[mni * 4] = nodes[mni].x;
+                    marqueeNodesFlat[mni * 4 + 1] = nodes[mni].y;
+                    marqueeNodesFlat[mni * 4 + 2] = nodes[mni].w;
+                    marqueeNodesFlat[mni * 4 + 3] = nodes[mni].h;
+                }
                 mode = 'marquee';
                 isInteracting = true;
                 if (quickFloatEl) quickFloatEl.style.display = 'none';
@@ -2790,7 +3117,7 @@
 
             if (mode === 'dragNodes' && dragSnaps && dragStartBox) {
                 var rawDx = dx / cam.scale, rawDy = dy / cam.scale;
-                var sg = computeSmartGuidesForBox(dragStartBox, dragIdMap, rawDx, rawDy);
+                var sg = computeSmartGuidesForBox(dragStartBox, dragIdMap, rawDx, rawDy, dragOthersCache);
                 lastDragDx = sg.dx;
                 lastDragDy = sg.dy;
                 activeGuides = sg.guides;
@@ -2889,10 +3216,21 @@
                 var rx1 = Math.max(marqueeRect.x0, marqueeRect.x1);
                 var ry1 = Math.max(marqueeRect.y0, marqueeRect.y1);
                 var insideIds = [];
-                for (var mi = 0; mi < nodes.length; mi++) {
-                    var mn = nodes[mi];
-                    var nl = mn.x - mn.w / 2, nr = mn.x + mn.w / 2, nt = mn.y - mn.h / 2, nb = mn.y + mn.h / 2;
-                    if (nr >= rx0 && nl <= rx1 && nb >= ry0 && nt <= ry1) insideIds.push(mn.id);
+                // Motor Rust WASM: intersección AABB del marco de selección múltiple
+                var rustHits = (marqueeNodesFlat && hasRust() && typeof window.EEnigmaTurbo.marqueeHitTest === 'function')
+                    ? window.EEnigmaTurbo.marqueeHitTest(marqueeNodesFlat, nodes.length, rx0, ry0, rx1, ry1)
+                    : null;
+                if (rustHits) {
+                    for (var rhi = 0; rhi < rustHits.length; rhi++) {
+                        var hitNd = nodes[rustHits[rhi]];
+                        if (hitNd) insideIds.push(hitNd.id);
+                    }
+                } else {
+                    for (var mi = 0; mi < nodes.length; mi++) {
+                        var mn = nodes[mi];
+                        var nl = mn.x - mn.w / 2, nr = mn.x + mn.w / 2, nt = mn.y - mn.h / 2, nb = mn.y + mn.h / 2;
+                        if (nr >= rx0 && nl <= rx1 && nb >= ry0 && nt <= ry1) insideIds.push(mn.id);
+                    }
                 }
                 setSelection(insideIds);
                 renderHandles();
@@ -2997,7 +3335,7 @@
             }
 
             mode = null; activeHandle = null; startScr = null; startCam = null;
-            dragSnaps = null; dragIdMap = null; dragStartBox = null;
+            dragSnaps = null; dragIdMap = null; dragStartBox = null; dragOthersCache = null; marqueeNodesFlat = null;
             resizeSnapSingle = null; resizeGroupSnaps = null; resizeGroupBox = null; resizeIdMap = null;
             pressedNodeId = null;
             positionQuickFloat();
@@ -3016,17 +3354,19 @@
             if (e.button && e.button !== 0) return;
             if (e.target.closest('.dg-quick-float, .dg-minimap-wrap')) return;
             try { stageEl.setPointerCapture(e.pointerId); } catch (err) {}
+            cachedStageRect = stageEl.getBoundingClientRect();
             activePtrs[e.pointerId] = { x: e.clientX, y: e.clientY };
             var pts = ptrList();
 
             if (pts.length === 2) {
                 clearLongPress(); cancelRaf();
+                if (pinchRaf) { cancelAnimationFrame(pinchRaf); pinchRaf = 0; }
                 mode = 'pinch'; moved = true; isInteracting = true;
                 if (quickFloatEl) quickFloatEl.style.display = 'none';
                 var d0 = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
                 var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
-                var r = stageEl.getBoundingClientRect();
-                pinch0 = { d0: d0, s0: cam.scale, wx: (mx - r.left - cam.x) / cam.scale, wy: (my - r.top - cam.y) / cam.scale };
+                var r = cachedStageRect;
+                pinch0 = { d0: d0, s0: cam.scale, rectLeft: r.left, rectTop: r.top, wx: (mx - r.left - cam.x) / cam.scale, wy: (my - r.top - cam.y) / cam.scale };
                 e.preventDefault();
                 return;
             }
@@ -3046,11 +3386,15 @@
                 e.preventDefault();
                 var d1 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
                 var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
-                var r = stageEl.getBoundingClientRect();
                 cam.scale = clamp(pinch0.s0 * (d1 / pinch0.d0), 0.25, 3.2);
-                cam.x = (mx - r.left) - pinch0.wx * cam.scale;
-                cam.y = (my - r.top) - pinch0.wy * cam.scale;
-                updateViewportTransform();
+                cam.x = (mx - pinch0.rectLeft) - pinch0.wx * cam.scale;
+                cam.y = (my - pinch0.rectTop) - pinch0.wy * cam.scale;
+                if (!pinchRaf) {
+                    pinchRaf = requestAnimationFrame(function () {
+                        pinchRaf = 0;
+                        updateViewportTransform();
+                    });
+                }
                 return;
             }
             if (e.pointerId === primaryPtrId && mode && mode !== 'pinch') {
@@ -3065,6 +3409,7 @@
             var pts = ptrList();
 
             if (pts.length < 2 && mode === 'pinch') {
+                if (pinchRaf) { cancelAnimationFrame(pinchRaf); pinchRaf = 0; }
                 isInteracting = false;
                 pinch0 = null;
                 updateViewportTransform();

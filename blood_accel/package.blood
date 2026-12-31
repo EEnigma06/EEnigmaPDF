@@ -1,0 +1,11 @@
+/// EEnigmaPDF · Micro-módulo Acelerador Paralelo Blood -> WebAssembly (v1.0.5)
+/// Compilado en modo freestanding (wasm32-unknown-unknown), cero `unsafe`, cero imports de host.
+/// Corre en paralelo a `eenigma_turbo.wasm` (Rust) e integra la 5.ª capa de ADN forense.
+Package {
+    name: "eenigma-blood"
+    src: "src"
+    entry: "eenigma.blood.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["blood_*"] }
+}

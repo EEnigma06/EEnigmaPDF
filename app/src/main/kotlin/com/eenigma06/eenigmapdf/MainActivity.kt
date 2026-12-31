@@ -64,6 +64,7 @@ import java.io.FileOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: Pair<String, String>? = null
     private val saveQueue: ArrayDeque<Pair<String, String>> = ArrayDeque()
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     // ── Fase 1: Archivos compartidos / abiertos desde Android ──
     private data class IncomingItem(val file: File, val name: String, val mime: String, val url: String)
@@ -309,15 +311,25 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             val job = pendingSave; pendingSave = null
             if (r.resultCode == Activity.RESULT_OK && job != null) {
-                r.data?.data?.let { uri ->
-                    runCatching {
-                        contentResolver.openOutputStream(uri, "wt")?.use {
-                            it.write(Base64.decode(job.first, Base64.DEFAULT))
+                val uri = r.data?.data
+                if (uri != null) {
+                    ioExecutor.execute {
+                        val res = runCatching {
+                            val bytes = Base64.decode(job.first, Base64.DEFAULT)
+                            contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                            displayName(uri) ?: job.second
                         }
-                        val shown = displayName(uri) ?: job.second
-                        Log.d(TAG, "PDF guardado → $uri")
-                        toast("Guardado: $shown")
-                    }.onFailure { toast("Error al guardar: ${it.message}") }
+                        runOnUiThread {
+                            res.onSuccess { shown ->
+                                Log.d(TAG, "PDF guardado → $uri")
+                                toast("Guardado: $shown")
+                            }.onFailure { err ->
+                                toast("Error al guardar: ${err.message}")
+                            }
+                            processNextQueuedSave()
+                        }
+                    }
+                    return@registerForActivityResult
                 }
             } else {
                 toast("Guardado cancelado")
@@ -898,7 +910,6 @@ class MainActivity : AppCompatActivity() {
                     val localAsset = when {
                         url.contains("pdf.worker") -> "www/lib/pdfjs/pdf.worker.min.js"
                         url.contains("pdf-lib")    -> "www/lib/pdf-lib/pdf-lib.min.js"
-                        url.contains("jspdf")      -> "www/lib/jspdf/jspdf.umd.min.js"
                         url.contains("pdf.min") || url.contains("pdfjs") -> "www/lib/pdfjs/pdf.min.js"
                         else -> null
                     }
@@ -1149,7 +1160,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun printBase64Pdf(base64: String, jobName: String, optionsJson: String) {
-            runOnUiThread {
+            ioExecutor.execute {
                 runCatching {
                     val opts = if (optionsJson.isNotBlank()) JSONObject(optionsJson) else JSONObject()
                     val clean = if (base64.contains(",")) base64.substringAfter(",") else base64
@@ -1162,13 +1173,15 @@ class MainActivity : AppCompatActivity() {
                     val directRaw = opts.optBoolean("directRaw", false)
                     val host = opts.optString("printerHost", "")
                     val port = opts.optInt("printerPort", 0)
-                    if (directRaw && host.isNotBlank() && port > 0) {
-                        sendRawPdfToNetworkPrinter(outFile, host, port, safeJob, opts)
-                    } else {
-                        printPdfWithSystemManager(outFile, safeJob, opts)
+                    runOnUiThread {
+                        if (directRaw && host.isNotBlank() && port > 0) {
+                            sendRawPdfToNetworkPrinter(outFile, host, port, safeJob, opts)
+                        } else {
+                            printPdfWithSystemManager(outFile, safeJob, opts)
+                        }
                     }
                 }.onFailure { err ->
-                    toast("Error al preparar impresión: ${err.message}")
+                    runOnUiThread { toast("Error al preparar impresión: ${err.message}") }
                 }
             }
         }
@@ -1288,6 +1301,7 @@ class MainActivity : AppCompatActivity() {
         nativePdfUploadStreams.clear()
         nativePdfUploadFiles.values.forEach { runCatching { it.delete() } }
         nativePdfUploadFiles.clear()
+        ioExecutor.shutdownNow()
         webView.stopLoading(); webView.destroy()
         super.onDestroy()
     }

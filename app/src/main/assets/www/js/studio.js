@@ -37,13 +37,16 @@
 
     var el = function (id) { return document.getElementById(id); };
 
-    var modal, stageWrap, stageEl, zoomPill, canvas, ctx, pageBadge, propsBar, layersDrawer, layersList, layerCount;
+    var modal, stageWrap, stageEl, zoomPill, canvas, ctx, pageBadge, prevPageBtn, nextPageBtn, propsBar, layersDrawer, layersList, layerCount;
     var scanOverlay, scanBar, scanStatus, undoBtn, redoBtn;
     var textModal, stArea, stFont, stSize, stColor, stAlign, stBold, stItalic, stBg, stBgColor, stSample, stTitle, stApply;
     var scanModal, scanModalText, scanModalNote;
 
     var state = {
         pageIndex: -1,
+        pageQueue: [],
+        queuePos: 0,
+        scopeSelected: false,
         baseImg: null,
         baseUrl: '',
         w: 0,
@@ -89,14 +92,72 @@
     var pinchEndTs = 0;
     var emptyTapInfo = { ts: 0, x: 0, y: 0 };
 
-    /* ── Doble Búfer Offscreen + Planificador rAF para 60/120fps en Studio ── */
+    /* ── Doble Búfer Offscreen + Planificador rAF + Motor Dual (Rust + Blood WASM) en Studio ── */
     var bgCacheCanvas = null, bgCacheCtx = null;
     var bgCacheReady = false, bgCacheAbove = [];
     var drawRaf = 0, drawRafSel = false;
+    var studioGuides = { hasGx: false, gx: 0, hasGy: false, gy: 0 };
+    var hitRectsBuf = new Float32Array(256);
+
+    function hasRust() { return !!(window.EEnigmaTurbo && window.EEnigmaTurbo.isReady && window.EEnigmaTurbo.isReady()); }
+    function hasBlood() { return !!(window.EEnigmaBlood && window.EEnigmaBlood.isReady && window.EEnigmaBlood.isReady()); }
+
+    function clearStudioGuides() {
+        studioGuides.hasGx = false;
+        studioGuides.hasGy = false;
+    }
+
+    function drawStudioGuides() {
+        if (!studioGuides.hasGx && !studioGuides.hasGy) return;
+        var invZoom = 1 / Math.sqrt(Math.max(1, view.scale));
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = Math.max(1.2, (state.w / 620) * invZoom);
+        ctx.setLineDash([7 * invZoom, 5 * invZoom]);
+        if (studioGuides.hasGx) {
+            ctx.beginPath();
+            ctx.moveTo(studioGuides.gx, 0);
+            ctx.lineTo(studioGuides.gx, state.h);
+            ctx.stroke();
+        }
+        if (studioGuides.hasGy) {
+            ctx.beginPath();
+            ctx.moveTo(0, studioGuides.gy);
+            ctx.lineTo(state.w, studioGuides.gy);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function invalidateLayerBounds(ly) {
+        if (ly) ly._bCache = null;
+    }
+
+    function buildOtherLayersRectsFlat(excludeId) {
+        var cnt = 0;
+        for (var i = 0; i < state.layers.length; i++) {
+            var l = state.layers[i];
+            if (!l.hidden && l.id !== excludeId) cnt++;
+        }
+        if (!cnt) return null;
+        var arr = new Float32Array(cnt * 4);
+        var idx = 0;
+        for (var j = 0; j < state.layers.length; j++) {
+            var ly = state.layers[j];
+            if (ly.hidden || ly.id === excludeId) continue;
+            var b = layerBounds(ly);
+            arr[idx++] = b.x;
+            arr[idx++] = b.y;
+            arr[idx++] = b.w;
+            arr[idx++] = b.h;
+        }
+        return arr;
+    }
 
     function clearStaticCache() {
         bgCacheReady = false;
         bgCacheAbove = [];
+        clearStudioGuides();
         if (drawRaf) { cancelAnimationFrame(drawRaf); drawRaf = 0; }
     }
 
@@ -167,6 +228,7 @@
             ctx.drawImage(bgCacheCanvas, 0, 0);
             drawLayer(ctx, drag.layer);
             for (var i = 0; i < bgCacheAbove.length; i++) drawLayer(ctx, bgCacheAbove[i]);
+            drawStudioGuides();
             if (includeSelection) drawSelectionChrome();
         } else {
             renderCanvas(includeSelection);
@@ -407,31 +469,52 @@
         renderAll(); syncUndoRedo(); vib(12);
     }
 
-    /* ── Renderizado de capas sobre el canvas ── */
+    /* ── Renderizado de capas sobre el canvas (bounds acelerados por Blood WASM + caché) ── */
     function layerBounds(ly) {
         if (ly.type === 'text') {
+            var tKey = ly.text + '|' + ly.size + '|' + ly.font + '|' + ly.bold + '|' + ly.italic + '|' + ly.align + '|' + ly.bg + '|' + ly.x + '|' + ly.y;
+            if (ly._bCache && ly._bKey === tKey) return ly._bCache;
             ctx.save();
             ctx.font = (ly.italic ? 'italic ' : '') + (ly.bold ? '700 ' : '400 ') + ly.size + 'px ' + ly.font;
             var lines = String(ly.text || '').split('\n');
             var maxW = 24;
-            lines.forEach(function (ln) { maxW = Math.max(maxW, ctx.measureText(ln).width); });
+            for (var ti = 0; ti < lines.length; ti++) {
+                var lw = ctx.measureText(lines[ti]).width;
+                if (lw > maxW) maxW = lw;
+            }
             ctx.restore();
             var lh = ly.size * 1.24;
             var h = Math.max(ly.size, lines.length * lh);
             var pad = ly.bg ? ly.size * 0.28 : 6;
             var bx = ly.align === 'center' ? ly.x - maxW / 2 : (ly.align === 'right' ? ly.x - maxW : ly.x);
-            return { x: bx - pad, y: ly.y - pad, w: maxW + pad * 2, h: h + pad * 2 };
+            ly._bCache = { x: bx - pad, y: ly.y - pad, w: maxW + pad * 2, h: h + pad * 2 };
+            ly._bKey = tKey;
+            return ly._bCache;
         }
         if (ly.type === 'path') {
             var pts = ly.points || [];
             if (pts.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
+            if (ly._bCache && ly._bLen === pts.length && ly._bFirstX === pts[0].x && ly._bFirstY === pts[0].y && ly._bLastX === pts[pts.length - 1].x && ly._bLastY === pts[pts.length - 1].y) {
+                return ly._bCache;
+            }
             var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            pts.forEach(function (p) {
-                if (p.x < minX) minX = p.x; if (p.y < minY) minY = p.y;
-                if (p.x > maxX) maxX = p.x; if (p.y > maxY) maxY = p.y;
-            });
+            var bb = (pts.length >= 12 && hasBlood() && typeof window.EEnigmaBlood.studioPathBounds === 'function')
+                ? window.EEnigmaBlood.studioPathBounds(pts) : null;
+            if (bb) {
+                minX = bb.minX; minY = bb.minY; maxX = bb.maxX; maxY = bb.maxY;
+            } else {
+                for (var pi = 0; pi < pts.length; pi++) {
+                    var p = pts[pi];
+                    if (p.x < minX) minX = p.x; if (p.y < minY) minY = p.y;
+                    if (p.x > maxX) maxX = p.x; if (p.y > maxY) maxY = p.y;
+                }
+            }
             var m = Math.max(8, ly.strokeWidth);
-            return { x: minX - m, y: minY - m, w: (maxX - minX) + m * 2, h: (maxY - minY) + m * 2 };
+            ly._bCache = { x: minX - m, y: minY - m, w: (maxX - minX) + m * 2, h: (maxY - minY) + m * 2 };
+            ly._bLen = pts.length;
+            ly._bFirstX = pts[0].x; ly._bFirstY = pts[0].y;
+            ly._bLastX = pts[pts.length - 1].x; ly._bLastY = pts[pts.length - 1].y;
+            return ly._bCache;
         }
         var x1 = ly.x1, y1 = ly.y1, x2 = ly.x2, y2 = ly.y2;
         var lx = Math.min(x1, x2), ty = Math.min(y1, y2);
@@ -1271,9 +1354,9 @@
         renderAll();
     }
 
-    /* ── Interacción Táctil / Ratón en el Canvas ── */
-    function canvasPoint(e) {
-        var r = canvas.getBoundingClientRect();
+    /* ── Interacción Táctil / Ratón en el Canvas (Hit-test Blood WASM + caché rect cero reflow) ── */
+    function canvasPoint(e, cachedRect) {
+        var r = cachedRect || canvas.getBoundingClientRect();
         var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
         return {
             x: (t.clientX - r.left) * (state.w / Math.max(1, r.width)),
@@ -1282,8 +1365,28 @@
     }
 
     function hitTest(pt) {
+        var n = state.layers.length;
+        if (n === 0) return null;
         var tol = Math.max(5, 12 / Math.max(1, view.scale));
-        for (var i = state.layers.length - 1; i >= 0; i--) {
+        if (hasBlood() && typeof window.EEnigmaBlood.studioHitTest === 'function') {
+            var needed = n * 4;
+            if (hitRectsBuf.length < needed) hitRectsBuf = new Float32Array(Math.max(needed, hitRectsBuf.length * 2));
+            for (var hi = 0; hi < n; hi++) {
+                var hly = state.layers[hi];
+                var off = hi * 4;
+                if (hly.hidden) {
+                    hitRectsBuf[off] = 0; hitRectsBuf[off + 1] = 0; hitRectsBuf[off + 2] = -1; hitRectsBuf[off + 3] = 0;
+                } else {
+                    var hb = layerBounds(hly);
+                    hitRectsBuf[off] = hb.x; hitRectsBuf[off + 1] = hb.y; hitRectsBuf[off + 2] = hb.w; hitRectsBuf[off + 3] = hb.h;
+                }
+            }
+            var sub = hitRectsBuf.subarray(0, needed);
+            var hitIdx = window.EEnigmaBlood.studioHitTest(sub, pt.x, pt.y, tol);
+            if (hitIdx >= 0 && hitIdx < n) return state.layers[hitIdx];
+            if (hitIdx === -1) return null;
+        }
+        for (var i = n - 1; i >= 0; i--) {
             var ly = state.layers[i];
             if (ly.hidden) continue;
             var b = layerBounds(ly);
@@ -1341,12 +1444,15 @@
                 pendingTextTap = null;
                 panState = null;
                 var m = touchMid(e.touches[0], e.touches[1]);
+                var wr0 = stageWrap ? stageWrap.getBoundingClientRect() : { left: 0, top: 0, width: 1, height: 1 };
                 pinchState = {
                     d0: Math.max(1, touchDist(e.touches[0], e.touches[1])),
                     s0: view.scale,
                     sema: view.scale,
                     c0x: m.x, c0y: m.y,
-                    tx0: view.tx, ty0: view.ty
+                    tx0: view.tx, ty0: view.ty,
+                    cx: wr0.left + wr0.width / 2,
+                    cy: wr0.top + wr0.height / 2
                 };
                 return;
             }
@@ -1389,7 +1495,8 @@
 
         if (state.tool === 'scan') return;
         e.preventDefault();
-        var pt = canvasPoint(e);
+        var cachedCanvasRect = canvas.getBoundingClientRect();
+        var pt = canvasPoint(e, cachedCanvasRect);
 
         /* Permitir redimensionar desde cualquiera de las 4 esquinas del objeto seleccionado inmediatamente */
         if (state.tool !== 'erase' && state.selectedId) {
@@ -1397,6 +1504,8 @@
             var cornerHit = activeSel ? hitResizeHandle(pt, activeSel) : null;
             if (cornerHit) {
                 pushUndo();
+                var origPathBB1 = (activeSel.type === 'path' && activeSel.points && activeSel.points.length)
+                    ? (hasBlood() ? window.EEnigmaBlood.studioPathBounds(activeSel.points) : null) : null;
                 drag = {
                     mode: 'resize',
                     handle: cornerHit,
@@ -1405,6 +1514,8 @@
                     sy: pt.y,
                     orig: JSON.parse(JSON.stringify(activeSel)),
                     origBounds: layerBounds(activeSel),
+                    origPathBB: origPathBB1,
+                    canvasRect: cachedCanvasRect,
                     startedAt: Date.now()
                 };
                 prepareStaticCache(activeSel.id);
@@ -1433,6 +1544,8 @@
             var curHandle = cur ? hitResizeHandle(pt, cur) : null;
             if (cur && curHandle) {
                 pushUndo();
+                var origPathBB2 = (cur.type === 'path' && cur.points && cur.points.length)
+                    ? (hasBlood() ? window.EEnigmaBlood.studioPathBounds(cur.points) : null) : null;
                 drag = {
                     mode: 'resize',
                     handle: curHandle,
@@ -1441,6 +1554,8 @@
                     sy: pt.y,
                     orig: JSON.parse(JSON.stringify(cur)),
                     origBounds: layerBounds(cur),
+                    origPathBB: origPathBB2,
+                    canvasRect: cachedCanvasRect,
                     startedAt: Date.now()
                 };
                 prepareStaticCache(cur.id);
@@ -1460,7 +1575,17 @@
                 state.selectedId = hit.id;
                 if (!hit.locked) {
                     pushUndo();
-                    drag = { mode: 'move', layer: hit, sx: pt.x, sy: pt.y, orig: JSON.parse(JSON.stringify(hit)), startedAt: Date.now() };
+                    drag = {
+                        mode: 'move',
+                        layer: hit,
+                        sx: pt.x,
+                        sy: pt.y,
+                        orig: JSON.parse(JSON.stringify(hit)),
+                        origBounds: layerBounds(hit),
+                        othersFlat: buildOtherLayersRectsFlat(hit.id),
+                        canvasRect: cachedCanvasRect,
+                        startedAt: Date.now()
+                    };
                     prepareStaticCache(hit.id);
                 }
                 renderAll();
@@ -1508,7 +1633,7 @@
                 points: [pt]
             };
             state.layers.push(pathLy); state.selectedId = pathLy.id;
-            drag = { mode: 'draw-path', layer: pathLy, startedAt: Date.now() };
+            drag = { mode: 'draw-path', layer: pathLy, canvasRect: cachedCanvasRect, startedAt: Date.now() };
             prepareStaticCache(pathLy.id);
         } else {
             var shLy = {
@@ -1525,7 +1650,7 @@
                 x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y
             };
             state.layers.push(shLy); state.selectedId = shLy.id;
-            drag = { mode: 'draw-shape', layer: shLy, startedAt: Date.now() };
+            drag = { mode: 'draw-shape', layer: shLy, canvasRect: cachedCanvasRect, startedAt: Date.now() };
             prepareStaticCache(shLy.id);
         }
         renderInteractiveFrame(false);
@@ -1541,8 +1666,7 @@
             var bounded = rawScale < V_MIN ? (V_MIN - (V_MIN - rawScale) * 0.25) : Math.min(V_MAX, rawScale);
             bounded = Math.max(0.86, bounded);
             pinchState.sema += (bounded - pinchState.sema) * 0.55;
-            var r = stageWrap.getBoundingClientRect();
-            var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            var cx = pinchState.cx, cy = pinchState.cy;
             var k = pinchState.sema / Math.max(0.01, pinchState.s0);
             view.scale = pinchState.sema;
             view.tx = (m1.x - cx) - k * ((pinchState.c0x - cx) - pinchState.tx0);
@@ -1590,14 +1714,21 @@
 
         if (!drag) return;
         e.preventDefault();
-        var pt = canvasPoint(e);
+        var pt = canvasPoint(e, drag.canvasRect);
         var ly = drag.layer;
 
         if (drag.mode === 'draw-path') {
             if (ly.tipStyle === 'subrayador_recto' && ly.points.length > 0) {
                 ly.points = [ly.points[0], { x: pt.x, y: ly.points[0].y }];
             } else {
-                ly.points.push(pt);
+                var prevP = ly.points[ly.points.length - 1];
+                var minStep = Math.max(1.6, 2.8 / Math.max(1, view.scale));
+                if (!prevP || ((pt.x - prevP.x) * (pt.x - prevP.x) + (pt.y - prevP.y) * (pt.y - prevP.y)) >= minStep * minStep) {
+                    ly.points.push(pt);
+                    invalidateLayerBounds(ly);
+                } else {
+                    return;
+                }
             }
             scheduleStudioDraw(false);
         } else if (drag.mode === 'draw-shape') {
@@ -1605,15 +1736,41 @@
             scheduleStudioDraw(false);
         } else if (drag.mode === 'move') {
             var dx = pt.x - drag.sx, dy = pt.y - drag.sy;
-            if (ly.type === 'text') { ly.x = drag.orig.x + dx; ly.y = drag.orig.y + dy; }
-            else if (ly.type === 'path') {
-                ly.points = drag.orig.points.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
+            // Motor Blood WASM: guías magnéticas inteligentes (centro de hoja + capas hermanas)
+            if (drag.origBounds && hasBlood() && typeof window.EEnigmaBlood.studioSnapAlign === 'function') {
+                var snapTol = Math.max(5, (state.w / 140) / Math.max(1, view.scale));
+                var sg = window.EEnigmaBlood.studioSnapAlign(
+                    drag.origBounds.x + dx, drag.origBounds.y + dy,
+                    drag.origBounds.w, drag.origBounds.h,
+                    state.w, state.h, drag.othersFlat, snapTol
+                );
+                if (sg) {
+                    dx += sg.dx; dy += sg.dy;
+                    studioGuides.hasGx = sg.hasGx; studioGuides.gx = sg.gx;
+                    studioGuides.hasGy = sg.hasGy; studioGuides.gy = sg.gy;
+                } else {
+                    clearStudioGuides();
+                }
+            }
+            if (ly.type === 'text') {
+                ly.x = drag.orig.x + dx; ly.y = drag.orig.y + dy;
+                invalidateLayerBounds(ly);
+            } else if (ly.type === 'path') {
+                // Motor Rust WASM: traslación in-place cero asignaciones GC por cuadro
+                if (!hasRust() || !window.EEnigmaTurbo.transformPointsInPlace(drag.orig.points, ly.points, 0, 0, 1, 1, dx, dy)) {
+                    for (var mi = 0; mi < drag.orig.points.length; mi++) {
+                        ly.points[mi].x = drag.orig.points[mi].x + dx;
+                        ly.points[mi].y = drag.orig.points[mi].y + dy;
+                    }
+                }
+                invalidateLayerBounds(ly);
             } else {
                 ly.x1 = drag.orig.x1 + dx; ly.y1 = drag.orig.y1 + dy;
                 ly.x2 = drag.orig.x2 + dx; ly.y2 = drag.orig.y2 + dy;
             }
             scheduleStudioDraw(true);
         } else if (drag.mode === 'resize') {
+            clearStudioGuides();
             var ob = drag.origBounds || layerBounds(drag.orig);
             var hId = drag.handle || 'se';
             var minDim = Math.max(18, state.w / 65);
@@ -1632,32 +1789,46 @@
                 ly.size = Math.max(10, Math.min(260, Math.round(drag.orig.size * ratio)));
                 ly.x = drag.orig.x;
                 ly.y = drag.orig.y;
+                invalidateLayerBounds(ly);
                 var nb = layerBounds(ly);
                 // Mantener anclada exactamente la esquina opuesta a la que se arrastra
                 if (hId === 'nw' || hId === 'sw') ly.x += (ob.x + ob.w) - (nb.x + nb.w);
                 else ly.x += ob.x - nb.x;
                 if (hId === 'nw' || hId === 'ne') ly.y += (ob.y + ob.h) - (nb.y + nb.h);
                 else ly.y += ob.y - nb.y;
+                invalidateLayerBounds(ly);
             } else if (ly.type === 'path') {
                 var oPts = drag.orig.points || [];
                 if (oPts.length > 0) {
                     var pm = Math.max(8, drag.orig.strokeWidth || 4);
-                    var pMinX = Infinity, pMinY = Infinity, pMaxX = -Infinity, pMaxY = -Infinity;
-                    for (var pi = 0; pi < oPts.length; pi++) {
-                        if (oPts[pi].x < pMinX) pMinX = oPts[pi].x;
-                        if (oPts[pi].y < pMinY) pMinY = oPts[pi].y;
-                        if (oPts[pi].x > pMaxX) pMaxX = oPts[pi].x;
-                        if (oPts[pi].y > pMaxY) pMaxY = oPts[pi].y;
+                    var pMinX, pMinY, pMaxX, pMaxY;
+                    if (drag.origPathBB) {
+                        pMinX = drag.origPathBB.minX; pMinY = drag.origPathBB.minY;
+                        pMaxX = drag.origPathBB.maxX; pMaxY = drag.origPathBB.maxY;
+                    } else {
+                        pMinX = Infinity; pMinY = Infinity; pMaxX = -Infinity; pMaxY = -Infinity;
+                        for (var pi = 0; pi < oPts.length; pi++) {
+                            if (oPts[pi].x < pMinX) pMinX = oPts[pi].x;
+                            if (oPts[pi].y < pMinY) pMinY = oPts[pi].y;
+                            if (oPts[pi].x > pMaxX) pMaxX = oPts[pi].x;
+                            if (oPts[pi].y > pMaxY) pMaxY = oPts[pi].y;
+                        }
+                        drag.origPathBB = { minX: pMinX, minY: pMinY, maxX: pMaxX, maxY: pMaxY };
                     }
                     var oSpanX = Math.max(1, pMaxX - pMinX);
                     var oSpanY = Math.max(1, pMaxY - pMinY);
                     var nL = left + pm, nR = Math.max(nL + 4, right - pm);
                     var nT = top + pm, nB = Math.max(nT + 4, bottom - pm);
-                    ly.points = oPts.map(function (p) {
-                        var ux = (p.x - pMinX) / oSpanX;
-                        var uy = (p.y - pMinY) / oSpanY;
-                        return { x: nL + ux * (nR - nL), y: nT + uy * (nB - nT) };
-                    });
+                    var scX = (nR - nL) / oSpanX;
+                    var scY = (nB - nT) / oSpanY;
+                    // Motor Rust WASM: escalado in-place cero asignaciones GC por cuadro
+                    if (!hasRust() || !window.EEnigmaTurbo.transformPointsInPlace(oPts, ly.points, pMinX, pMinY, scX, scY, nL, nT)) {
+                        for (var ri = 0; ri < oPts.length; ri++) {
+                            ly.points[ri].x = nL + (oPts[ri].x - pMinX) * scX;
+                            ly.points[ri].y = nT + (oPts[ri].y - pMinY) * scY;
+                        }
+                    }
+                    invalidateLayerBounds(ly);
                 }
             } else {
                 var pad2 = Math.max(6, drag.orig.strokeWidth || 2);
@@ -1722,6 +1893,18 @@
 
         if (!drag) return;
         clearStaticCache();
+        if (drag.mode === 'draw-path' && drag.layer && drag.layer.points && drag.layer.points.length >= 6 &&
+            drag.layer.tipStyle !== 'subrayador_recto' && hasRust() &&
+            typeof window.EEnigmaTurbo.simplifySmoothPath === 'function') {
+            // Motor Rust WASM: simplificación RDP + suavizado Chaikin al finalizar trazo
+            var eps = Math.max(1.0, (state.w / 900) * 1.15);
+            var passes = drag.layer.tipStyle === 'estilografo' ? 1 : 1;
+            var smoothed = window.EEnigmaTurbo.simplifySmoothPath(drag.layer.points, eps, passes);
+            if (smoothed && smoothed.length >= 2) {
+                drag.layer.points = smoothed;
+                invalidateLayerBounds(drag.layer);
+            }
+        }
         if (drag.mode === 'draw-shape') {
             var ly = drag.layer;
             if (Math.hypot(ly.x2 - ly.x1, ly.y2 - ly.y1) < 6) {
@@ -1849,10 +2032,30 @@
 
         state.ocrBusy = true;
         var targetPage = state.pageIndex;
-        scanStatus.textContent = '⏳ Leyendo texto (OCR 100% local)...';
+        scanStatus.textContent = '⏳ Leyendo texto (OCR 100% local · Dual WASM)...';
         renderPropsBar();
 
-        appApi.runOcr(srcUrl).then(function (res) {
+        // Pre-procesado inteligente Dual-Engine para OCR (Blood luma stats + Rust Unsharp Mask)
+        var ocrPayloadUrl = srcUrl;
+        if (state.baseImg && state.w > 0 && state.h > 0 && hasRust() && hasBlood()) {
+            try {
+                var tmpC = document.createElement('canvas');
+                tmpC.width = state.w; tmpC.height = state.h;
+                var tmpCtx = tmpC.getContext('2d');
+                tmpCtx.drawImage(state.baseImg, 0, 0, state.w, state.h);
+                var idata = tmpCtx.getImageData(0, 0, state.w, state.h);
+                var lumaSt = window.EEnigmaBlood.pageLumaStats(idata.data);
+                if (lumaSt && lumaSt.inkPermille > 2) {
+                    var sharpAmt = lumaSt.avgLuma < 175 ? 0.65 : 0.42;
+                    if (window.EEnigmaTurbo.applyUnsharpMask(idata.data, state.w, state.h, sharpAmt, 6)) {
+                        tmpCtx.putImageData(idata, 0, 0);
+                        ocrPayloadUrl = tmpC.toDataURL('image/jpeg', 0.93);
+                    }
+                }
+            } catch (ocrPrepErr) {}
+        }
+
+        appApi.runOcr(ocrPayloadUrl).then(function (res) {
             state.ocrBusy = false;
             if (!modal || !modal.classList.contains('active') || state.pageIndex !== targetPage) return;
             var blocks = sortBlocksReadingOrder((res && res.blocks) || []);
@@ -1946,6 +2149,10 @@
 
     /* ── Bindings ── */
     function bindUi() {
+        prevPageBtn = el('studioPrevPageBtn');
+        nextPageBtn = el('studioNextPageBtn');
+        if (prevPageBtn) prevPageBtn.onclick = function () { goStudioQueuePage(-1); };
+        if (nextPageBtn) nextPageBtn.onclick = function () { goStudioQueuePage(1); };
         el('studioCloseBtn').onclick = close;
         el('studioSaveBtn').onclick = saveAndClose;
         undoBtn.onclick = doUndo;
@@ -2033,17 +2240,54 @@
         el('studioScanModalCopy').onclick = function () { copyTextString(scanModalText.value); };
     }
 
-    function open(pageIndex, options) {
-        // Exclusividad estricta: nunca tener Modo Studio y Modo Arquitecto abiertos a la vez
-        if (window.EEnigmaArchitect && window.EEnigmaArchitect.isOpen && window.EEnigmaArchitect.isOpen()) {
-            window.EEnigmaArchitect.close();
+    function updateStudioNavUI() {
+        var api = getCtxApi();
+        var totalAll = (api && api.getPageCount) ? api.getPageCount() : 1;
+        var qLen = state.pageQueue.length || 1;
+        var pNum = state.pageIndex + 1;
+        if (pageBadge) {
+            pageBadge.textContent = (state.scopeSelected && qLen > 1)
+                ? ('Pág. ' + pNum + ' (' + (state.queuePos + 1) + '/' + qLen + ' sel.)')
+                : ('Pág. ' + pNum + ' / ' + totalAll);
         }
-        initDom();
+        var showNav = qLen > 1;
+        if (prevPageBtn) {
+            prevPageBtn.style.display = showNav ? 'inline-flex' : 'none';
+            prevPageBtn.disabled = state.queuePos <= 0;
+        }
+        if (nextPageBtn) {
+            nextPageBtn.style.display = showNav ? 'inline-flex' : 'none';
+            nextPageBtn.disabled = state.queuePos >= qLen - 1;
+        }
+    }
+
+    function persistCurrentStudioPage(silent) {
+        var api = getCtxApi();
+        if (!api || state.pageIndex < 0 || !state.baseImg || !state.w || !state.h) return;
+        renderCanvas(false);
+        var flatUrl = canvas.toDataURL('image/jpeg', 0.94);
+        var orig = api.getPage(state.pageIndex) || {};
+        // Preserva intactos todos los metadatos y capas separadas de Modo Arquitecto (sourceDocId, annotations, architectItems)
+        api.updatePage(state.pageIndex, Object.assign({}, orig, {
+            dataUrl: flatUrl,
+            baseDataUrl: state.baseUrl,
+            studioPreviewUrl: flatUrl,
+            width: state.w,
+            height: state.h,
+            rotation: orig.rotation || 0,
+            layers: cloneLayers(state.layers),
+            textBlocks: state.scanBlocks
+        }));
+        if (!silent) {
+            toast('Cambios de Studio guardados en página ' + (state.pageIndex + 1), 'success');
+        }
+    }
+
+    function loadStudioPageAt(pageIndex, initialMode) {
         var api = getCtxApi();
         if (!api) return;
         var page = api.getPage(pageIndex);
         if (!page) return;
-        options = options || {};
 
         state.pageIndex = pageIndex;
         state.ocrBusy = false;
@@ -2054,7 +2298,7 @@
         state.selectedId = null;
         state.undoStack = [];
         state.redoStack = [];
-        pageBadge.textContent = 'Pág. ' + (pageIndex + 1) + ' / ' + api.getPageCount();
+        updateStudioNavUI();
         layersDrawer.classList.remove('open');
         el('studioLayersBtn').classList.remove('active');
 
@@ -2069,10 +2313,42 @@
             modal.classList.add('active');
             fitStudioStage();
             syncUndoRedo();
-            setTool(options.mode === 'scan' ? 'scan' : 'select');
+            setTool(initialMode === 'scan' ? 'scan' : 'select');
             vib(16);
         };
         img.src = state.baseUrl;
+    }
+
+    function goStudioQueuePage(delta) {
+        var nextPos = state.queuePos + delta;
+        if (nextPos < 0 || nextPos >= state.pageQueue.length) return;
+        persistCurrentStudioPage(true);
+        state.queuePos = nextPos;
+        loadStudioPageAt(state.pageQueue[state.queuePos], state.tool === 'scan' ? 'scan' : 'select');
+    }
+
+    function open(pageIndex, options) {
+        // Exclusividad estricta: nunca tener Modo Studio y Modo Arquitecto abiertos a la vez
+        if (window.EEnigmaArchitect && window.EEnigmaArchitect.isOpen && window.EEnigmaArchitect.isOpen()) {
+            window.EEnigmaArchitect.close();
+        }
+        initDom();
+        var api = getCtxApi();
+        if (!api) return;
+        options = options || {};
+
+        if (Array.isArray(options.pageQueue) && options.pageQueue.length > 0) {
+            state.pageQueue = options.pageQueue.slice();
+            var pos = state.pageQueue.indexOf(pageIndex);
+            state.queuePos = pos >= 0 ? pos : 0;
+            state.scopeSelected = true;
+        } else {
+            state.pageQueue = [pageIndex];
+            state.queuePos = 0;
+            state.scopeSelected = false;
+        }
+
+        loadStudioPageAt(state.pageQueue[state.queuePos], options.mode);
     }
 
     function fitStudioStage() {
@@ -2095,23 +2371,7 @@
     });
 
     function saveAndClose() {
-        var api = getCtxApi();
-        if (!api) return;
-        renderCanvas(false);
-        var flatUrl = canvas.toDataURL('image/jpeg', 0.94);
-        var orig = api.getPage(state.pageIndex) || {};
-        // Preserva intactos todos los metadatos y capas separadas de Modo Arquitecto (sourceDocId, annotations, architectItems)
-        api.updatePage(state.pageIndex, Object.assign({}, orig, {
-            dataUrl: flatUrl,
-            baseDataUrl: state.baseUrl,
-            studioPreviewUrl: flatUrl,
-            width: state.w,
-            height: state.h,
-            rotation: orig.rotation || 0,
-            layers: cloneLayers(state.layers),
-            textBlocks: state.scanBlocks
-        }));
-        toast('Cambios de Studio guardados en página ' + (state.pageIndex + 1), 'success');
+        persistCurrentStudioPage(false);
         close();
     }
 

@@ -1,0 +1,862 @@
+/// EEnigmaPDF · Micro-módulo Acelerador Paralelo Blood -> WebAssembly
+/// - Capa #5 de ADN Forense (tabla cifrada XOR rotatoria independiente · cero texto plano)
+/// - Motor físico Force-Directed + Anti-Solapamiento AABB para Modo Diagrama Pro
+/// - Análisis rápido RGBA: auto-recorte de márgenes blancos, métricas de tinta y hash FNV-1a
+/// Compilado en modo freestanding `wasm32-unknown-unknown`, cero `unsafe`, cero imports de host.
+namespace eenigma.blood;
+
+// Sello forense cifrado (XOR rotatorio independiente: ((i * 71 + 0x4D) ^ 0xC3) & 0xFF)
+// Cero texto plano dentro del binario compilado `eenigma_blood.wasm`.
+pub const BLOOD_SEAL_BYTES: [u8; 102] = [
+    203, 18, 118, 136, 205, 30, 85, 173, 2, 73, 172, 214, 53, 101, 169, 231,
+    68, 130, 204, 6, 83, 173, 132, 40, 114, 170, 1, 91, 150, 212, 124, 117,
+    162, 246, 44, 128, 217, 115, 83, 146, 235, 42, 106, 133, 6, 78, 154, 175,
+    27, 98, 134, 216, 29, 174, 229, 125, 32, 163, 239, 59, 123, 188, 245, 75,
+    244, 218, 0, 12, 216, 131, 70, 11, 250, 28, 85, 152, 238, 81, 29, 197,
+    139, 123, 155, 217, 27, 25, 215, 152, 64, 121, 195, 122, 38, 233, 165, 86,
+    25, 195, 251, 54, 142, 214,
+]
+
+@inline
+fn u8_to_u32(b: u8) -> u32 {
+    let r: u32 = 0u32
+    if (b & 1u8) != 0u8 { r = r | 1u32 }
+    if (b & 2u8) != 0u8 { r = r | 2u32 }
+    if (b & 4u8) != 0u8 { r = r | 4u32 }
+    if (b & 8u8) != 0u8 { r = r | 8u32 }
+    if (b & 16u8) != 0u8 { r = r | 16u32 }
+    if (b & 32u8) != 0u8 { r = r | 32u32 }
+    if (b & 64u8) != 0u8 { r = r | 64u32 }
+    if (b & 128u8) != 0u8 { r = r | 128u32 }
+    r
+}
+
+@inline
+fn u32_to_u64(v: u32) -> u64 {
+    let r: u64 = 0u64
+    let bit: u32 = 1u32
+    let dst: u64 = 1u64
+    let k: u32 = 0u32
+    while k < 32u32 {
+        if (v & bit) != 0u32 {
+            r = r | dst
+        }
+        bit = bit << 1u32
+        dst = dst << 1u64
+        k += 1u32
+    }
+    r
+}
+
+@inline
+fn u64_to_u32(v: u64) -> u32 {
+    let r: u32 = 0u32
+    let src: u64 = 1u64
+    let dst: u32 = 1u32
+    let k: u32 = 0u32
+    while k < 32u32 {
+        if (v & src) != 0u64 {
+            r = r | dst
+        }
+        src = src << 1u64
+        dst = dst << 1u32
+        k += 1u32
+    }
+    r
+}
+
+@overflow(wrap)
+@inline
+fn blood_seal_byte(idx: u64, idx_u8: u8) -> u8 {
+    let k: u8 = ((idx_u8 * 71u8) + 77u8) ^ 195u8
+    BLOOD_SEAL_BYTES[idx] ^ k
+}
+
+@inline
+fn version_core() -> u32 {
+    let b0: u8 = blood_seal_byte(0u64, 0u8)
+    let b78: u8 = blood_seal_byte(78u64, 78u8)
+    let b101: u8 = blood_seal_byte(101u64, 101u8)
+    let ok: u32 = if b0 == 69u8 && b78 == 49u8 && b101 == 69u8 { 1u32 } else { 0u32 }
+    104u32 + ok
+}
+
+/// Versión canónica enlazada matemáticamente al sello forense (devuelve 105 si el ADN está intacto).
+/// Evita que el optimizador LLVM descarte la tabla `BLOOD_SEAL_BYTES`.
+@export("blood_version")
+pub fn blood_version() -> u32 {
+    version_core()
+}
+
+/// Longitud en bytes del sello forense ADN capa #5.
+@export("blood_sig_len")
+pub fn blood_sig_len() -> u32 {
+    102u32
+}
+
+/// Decodifica el sello forense en el buffer provisto por el host JS y devuelve bytes escritos.
+@export("blood_sig_read")
+pub fn blood_sig_read(mut out: [u8]) -> u32 {
+    let n: u64 = if out.len < 102u64 { out.len } else { 102u64 }
+    let i: u64 = 0u64
+    let iu: u8 = 0u8
+    let written: u32 = 0u32
+    while i < n {
+        out[i] = blood_seal_byte(i, iu)
+        i += 1u64
+        iu += 1u8
+        written += 1u32
+    }
+    written
+}
+
+/// Raíz cuadrada rápida determinista (Newton-Raphson) sin imports de host.
+@inline
+fn fast_sqrt(x: f32) -> f32 {
+    if x <= 0.0f32 {
+        return 0.0f32
+    }
+    let g: f32 = if x > 1.0f32 { x * 0.5f32 } else { 1.0f32 }
+    g = 0.5f32 * (g + x / g)
+    g = 0.5f32 * (g + x / g)
+    g = 0.5f32 * (g + x / g)
+    g = 0.5f32 * (g + x / g)
+    g = 0.5f32 * (g + x / g)
+    g = 0.5f32 * (g + x / g)
+    g
+}
+
+@inline
+fn abs_f32(v: f32) -> f32 {
+    if v < 0.0f32 { -v } else { v }
+}
+
+@inline
+fn clamp_f32(v: f32, lo: f32, hi: f32) -> f32 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+@inline
+fn min_f32(a: f32, b: f32) -> f32 {
+    if a < b { a } else { b }
+}
+
+@inline
+fn max_f32(a: f32, b: f32) -> f32 {
+    if a > b { a } else { b }
+}
+
+fn separate_core(mut coords: [f32], sizes: [f32], pad: f32, passes: u32) -> u32 {
+    let n_coords: u64 = coords.len / 2u64
+    let n_sizes: u64 = sizes.len / 2u64
+    let n: u64 = if n_coords < n_sizes { n_coords } else { n_sizes }
+    if n < 2u64 || passes == 0u32 {
+        return 0u32
+    }
+    let safe_pad: f32 = if pad < 4.0f32 { 4.0f32 } else { pad }
+    let resolved: u32 = 0u32
+    let p: u32 = 0u32
+    while p < passes {
+        let moved_any: u32 = 0u32
+        let i: u64 = 0u64
+        while i < n {
+            let ix: u64 = i * 2u64
+            let j: u64 = i + 1u64
+            while j < n {
+                let jx: u64 = j * 2u64
+                let dx: f32 = coords[jx] - coords[ix]
+                let dy: f32 = coords[jx + 1u64] - coords[ix + 1u64]
+                let min_dx: f32 = (sizes[ix] + sizes[jx]) * 0.5f32 + safe_pad
+                let min_dy: f32 = (sizes[ix + 1u64] + sizes[jx + 1u64]) * 0.5f32 + safe_pad
+                let adx: f32 = abs_f32(dx)
+                let ady: f32 = abs_f32(dy)
+
+                if adx < min_dx && ady < min_dy {
+                    let ox: f32 = min_dx - adx
+                    let oy: f32 = min_dy - ady
+                    if ox < oy {
+                        let push_x: f32 = ox * 0.52f32
+                        let sgn_x: f32 = if dx < 0.0f32 { -1.0f32 } else { 1.0f32 }
+                        if i == 0u64 {
+                            coords[jx] = coords[jx] + sgn_x * (push_x * 2.0f32)
+                        } else {
+                            coords[ix] = coords[ix] - sgn_x * push_x
+                            coords[jx] = coords[jx] + sgn_x * push_x
+                        }
+                    } else {
+                        let push_y: f32 = oy * 0.52f32
+                        let sgn_y: f32 = if dy < 0.0f32 { -1.0f32 } else { 1.0f32 }
+                        if i == 0u64 {
+                            coords[jx + 1u64] = coords[jx + 1u64] + sgn_y * (push_y * 2.0f32)
+                        } else {
+                            coords[ix + 1u64] = coords[ix + 1u64] - sgn_y * push_y
+                            coords[jx + 1u64] = coords[jx + 1u64] + sgn_y * push_y
+                        }
+                    }
+                    resolved += 1u32
+                    moved_any = 1u32
+                }
+                j += 1u64
+            }
+            i += 1u64
+        }
+        if moved_any == 0u32 {
+            break
+        }
+        p += 1u32
+    }
+    resolved
+}
+
+/// Separador rápido de colisiones AABB para Modo Diagrama Pro.
+/// `coords`: [x0, y0, x1, y1, ...], `sizes`: [w0, h0, w1, h1, ...].
+/// Devuelve el número de solapamientos resueltos.
+@export("blood_diagram_separate")
+pub fn blood_diagram_separate(mut coords: [f32], sizes: [f32], pad: f32, passes: u32) -> u32 {
+    separate_core(mut coords, sizes, pad, passes)
+}
+
+/// Motor físico Force-Directed (repulsión + resortes de conectores + centrado + anti-solapamiento).
+/// Mantiene el nodo raíz (índice 0) anclado en (0, 0) para equilibrio visual limpio.
+/// `edges`: pares [from0, to0, from1, to1, ...] con índices 0..N-1.
+@export("blood_diagram_relax")
+pub fn blood_diagram_relax(
+    mut coords: [f32],
+    sizes: [f32],
+    edges: [u32],
+    iterations: u32,
+    repulse_k: f32,
+    spring_len: f32,
+) -> u32 {
+    let n_coords: u64 = coords.len / 2u64
+    let n_sizes: u64 = sizes.len / 2u64
+    let n: u64 = if n_coords < n_sizes { n_coords } else { n_sizes }
+    if n < 2u64 || iterations == 0u32 {
+        return 0u32
+    }
+
+    let edge_cnt: u64 = edges.len / 2u64
+    let rk: f32 = if repulse_k <= 100.0f32 { 62000.0f32 } else { repulse_k }
+    let sl: f32 = if spring_len <= 40.0f32 { 250.0f32 } else { spring_len }
+
+    // Calcular total de iteraciones en f32 sin depender de std
+    let iters_f: f32 = 0.0f32
+    let cnt_it: u32 = 0u32
+    while cnt_it < iterations {
+        iters_f = iters_f + 1.0f32
+        cnt_it += 1u32
+    }
+
+    // Anclar raíz en origen
+    coords[0u64] = 0.0f32
+    coords[1u64] = 0.0f32
+
+    let it: u32 = 0u32
+    let it_f: f32 = 0.0f32
+    while it < iterations {
+        let progress: f32 = it_f / iters_f
+        let temp: f32 = 1.0f32 - progress * 0.72f32
+        let max_step: f32 = 44.0f32 * temp
+
+        // 1) Repulsión entre todos los pares de nodos
+        let i: u64 = 0u64
+        while i < n {
+            let ix: u64 = i * 2u64
+            let j: u64 = i + 1u64
+            while j < n {
+                let jx: u64 = j * 2u64
+                let dx: f32 = coords[jx] - coords[ix]
+                let dy: f32 = coords[jx + 1u64] - coords[ix + 1u64]
+                let dist_sq: f32 = dx * dx + dy * dy + 25.0f32
+                let dist: f32 = fast_sqrt(dist_sq)
+                let force: f32 = clamp_f32((rk / dist_sq) * temp, 0.0f32, max_step)
+                let nx: f32 = if dist > 0.001f32 { dx / dist } else { 1.0f32 }
+                let ny: f32 = if dist > 0.001f32 { dy / dist } else { 0.0f32 }
+                let fx: f32 = nx * force
+                let fy: f32 = ny * force
+
+                if i == 0u64 {
+                    coords[jx] = coords[jx] + fx
+                    coords[jx + 1u64] = coords[jx + 1u64] + fy
+                } else {
+                    coords[ix] = coords[ix] - fx * 0.5f32
+                    coords[ix + 1u64] = coords[ix + 1u64] - fy * 0.5f32
+                    coords[jx] = coords[jx] + fx * 0.5f32
+                    coords[jx + 1u64] = coords[jx + 1u64] + fy * 0.5f32
+                }
+                j += 1u64
+            }
+            i += 1u64
+        }
+
+        // 2) Atracción por resorte a lo largo de conectores
+        let e: u64 = 0u64
+        while e < edge_cnt {
+            let u: u64 = u32_to_u64(edges[e * 2u64])
+            let v: u64 = u32_to_u64(edges[e * 2u64 + 1u64])
+            if u < n && v < n && u != v {
+                let ux: u64 = u * 2u64
+                let vx: u64 = v * 2u64
+                let dx: f32 = coords[vx] - coords[ux]
+                let dy: f32 = coords[vx + 1u64] - coords[ux + 1u64]
+                let dist: f32 = fast_sqrt(dx * dx + dy * dy + 1.0f32)
+                let diff: f32 = dist - sl
+                let pull: f32 = clamp_f32(diff * 0.095f32 * temp, -max_step, max_step)
+                let nx: f32 = dx / dist
+                let ny: f32 = dy / dist
+                let px: f32 = nx * pull
+                let py: f32 = ny * pull
+
+                if u == 0u64 {
+                    coords[vx] = coords[vx] - px
+                    coords[vx + 1u64] = coords[vx + 1u64] - py
+                } else if v == 0u64 {
+                    coords[ux] = coords[ux] + px
+                    coords[ux + 1u64] = coords[ux + 1u64] + py
+                } else {
+                    coords[ux] = coords[ux] + px * 0.5f32
+                    coords[ux + 1u64] = coords[ux + 1u64] + py * 0.5f32
+                    coords[vx] = coords[vx] - px * 0.5f32
+                    coords[vx + 1u64] = coords[vx + 1u64] - py * 0.5f32
+                }
+            }
+            e += 1u64
+        }
+
+        // 3) Gravedad suave hacia el centro para nodos sueltos
+        let k: u64 = 1u64
+        while k < n {
+            let kx: u64 = k * 2u64
+            coords[kx] = coords[kx] * (1.0f32 - 0.012f32 * temp)
+            coords[kx + 1u64] = coords[kx + 1u64] * (1.0f32 - 0.012f32 * temp)
+            k += 1u64
+        }
+
+        it += 1u32
+        it_f = it_f + 1.0f32
+    }
+
+    // 4) Pase final anti-solapamiento AABB para cajas limpias
+    let _sep: u32 = separate_core(mut coords, sizes, 28.0f32, 10u32)
+    1u32
+}
+
+/// Detecta el rectángulo de contenido no-blanco [min_x, min_y, max_x, max_y] en una imagen RGBA.
+/// Devuelve 1 si encontró contenido válido, 0 si la página está en blanco.
+@export("blood_auto_crop_bounds")
+pub fn blood_auto_crop_bounds(
+    rgba: [u8],
+    w: u32,
+    h: u32,
+    white_thr: u32,
+    mut out_rect: [u32],
+) -> u32 {
+    if w == 0u32 || h == 0u32 || out_rect.len < 4u64 {
+        return 0u32
+    }
+    let wu: u64 = u32_to_u64(w)
+    let hu: u64 = u32_to_u64(h)
+    let total_bytes: u64 = wu * hu * 4u64
+    if rgba.len < total_bytes {
+        return 0u32
+    }
+    let thr: u32 = if white_thr > 254u32 { 244u32 } else { white_thr }
+    let min_x: u32 = w
+    let min_y: u32 = h
+    let max_x: u32 = 0u32
+    let max_y: u32 = 0u32
+    let found: u32 = 0u32
+
+    let y: u64 = 0u64
+    let yu: u32 = 0u32
+    while y < hu {
+        let row: u64 = y * wu * 4u64
+        let x: u64 = 0u64
+        let xu: u32 = 0u32
+        while x < wu {
+            let p: u64 = row + x * 4u64
+            let a: u32 = u8_to_u32(rgba[p + 3u64])
+            if a > 16u32 {
+                let r: u32 = u8_to_u32(rgba[p])
+                let g: u32 = u8_to_u32(rgba[p + 1u64])
+                let b: u32 = u8_to_u32(rgba[p + 2u64])
+                let lum: u32 = (77u32 * r + 150u32 * g + 29u32 * b) >> 8u32
+                if lum < thr {
+                    if xu < min_x { min_x = xu }
+                    if yu < min_y { min_y = yu }
+                    if xu > max_x { max_x = xu }
+                    if yu > max_y { max_y = yu }
+                    found = 1u32
+                }
+            }
+            x += 1u64
+            xu += 1u32
+        }
+        y += 1u64
+        yu += 1u32
+    }
+
+    if found == 0u32 {
+        return 0u32
+    }
+    out_rect[0u64] = min_x
+    out_rect[1u64] = min_y
+    out_rect[2u64] = max_x
+    out_rect[3u64] = max_y
+    1u32
+}
+
+/// Hash FNV-1a de 32 bits ultrarrápido sobre cualquier buffer de bytes.
+@overflow(wrap)
+@export("blood_fnv1a_hash")
+pub fn blood_fnv1a_hash(data: [u8], seed: u32) -> u32 {
+    let h: u32 = if seed == 0u32 { 2166136261u32 } else { seed }
+    let n: u64 = data.len
+    let i: u64 = 0u64
+    while i < n {
+        h = (h ^ u8_to_u32(data[i])) * 16777619u32
+        i += 1u64
+    }
+    h
+}
+
+/// Estadísticas rápidas de página RGBA en una sola pasada:
+/// out_stats[0] = luminancia promedio (0..255)
+/// out_stats[1] = proporción de tinta oscura (por mil, 0..1000)
+/// out_stats[2] = proporción de papel blanco (por mil, 0..1000)
+/// out_stats[3] = huella rápida FNV-1a de muestra
+@overflow(wrap)
+@export("blood_page_luma_stats")
+pub fn blood_page_luma_stats(rgba: [u8], mut out_stats: [u32]) -> u32 {
+    if rgba.len < 4u64 || out_stats.len < 4u64 {
+        return 0u32
+    }
+    let px_count: u64 = rgba.len / 4u64
+    let sum_lum: u64 = 0u64
+    let ink_cnt: u64 = 0u64
+    let white_cnt: u64 = 0u64
+    let h: u32 = 2166136261u32
+    let i: u64 = 0u64
+    while i < px_count {
+        let p: u64 = i * 4u64
+        let r: u32 = u8_to_u32(rgba[p])
+        let g: u32 = u8_to_u32(rgba[p + 1u64])
+        let b: u32 = u8_to_u32(rgba[p + 2u64])
+        let lum: u32 = (77u32 * r + 150u32 * g + 29u32 * b) >> 8u32
+        sum_lum += u32_to_u64(lum)
+        if lum < 110u32 {
+            ink_cnt += 1u64
+        } else if lum > 225u32 {
+            white_cnt += 1u64
+        }
+        if (i & 15u64) == 0u64 {
+            h = (h ^ lum) * 16777619u32
+        }
+        i += 1u64
+    }
+    out_stats[0u64] = u64_to_u32(sum_lum / px_count)
+    out_stats[1u64] = u64_to_u32((ink_cnt * 1000u64) / px_count)
+    out_stats[2u64] = u64_to_u32((white_cnt * 1000u64) / px_count)
+    out_stats[3u64] = h
+    1u32
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ACELERADORES DUAL-ENGINE · MODO STUDIO, MODO ARQUITECTO Y MODO DIAGRAMA
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Calcula el rectángulo envolvente [minX, minY, maxX, maxY] de un trazo libre en Studio.
+/// `pts`: arreglo plano [x0, y0, x1, y1, ...]. Devuelve 1 si hay al menos 1 punto.
+@export("blood_studio_path_bounds")
+pub fn blood_studio_path_bounds(pts: [f32], mut out_rect: [f32]) -> u32 {
+    let n: u64 = pts.len / 2u64
+    if n == 0u64 || out_rect.len < 4u64 {
+        return 0u32
+    }
+    let min_x: f32 = pts[0u64]
+    let min_y: f32 = pts[1u64]
+    let max_x: f32 = min_x
+    let max_y: f32 = min_y
+    let i: u64 = 1u64
+    while i < n {
+        let p: u64 = i * 2u64
+        let x: f32 = pts[p]
+        let y: f32 = pts[p + 1u64]
+        if x < min_x { min_x = x }
+        if y < min_y { min_y = y }
+        if x > max_x { max_x = x }
+        if y > max_y { max_y = y }
+        i += 1u64
+    }
+    out_rect[0u64] = min_x
+    out_rect[1u64] = min_y
+    out_rect[2u64] = max_x
+    out_rect[3u64] = max_y
+    1u32
+}
+
+/// Hit-test ultrarrápido en orden Z inverso (de arriba hacia abajo) para capas de Studio.
+/// `rects`: [x, y, w, h, ...] (capas ocultas con w < 0.0).
+/// Devuelve índice 1-based (1..N) de la capa tocada, o 0 si no hubo impacto.
+@export("blood_studio_hittest")
+pub fn blood_studio_hittest(rects: [f32], px: f32, py: f32, tol: f32) -> u32 {
+    let n: u64 = rects.len / 4u64
+    if n == 0u64 {
+        return 0u32
+    }
+    let rem: u64 = n
+    while rem > 0u64 {
+        rem -= 1u64
+        let off: u64 = rem * 4u64
+        let w: f32 = rects[off + 2u64]
+        if w >= 0.0f32 {
+            let x: f32 = rects[off]
+            let y: f32 = rects[off + 1u64]
+            let h: f32 = rects[off + 3u64]
+            if px >= x - tol && px <= x + w + tol && py >= y - tol && py <= y + h + tol {
+                return u64_to_u32(rem) + 1u32
+            }
+        }
+    }
+    0u32
+}
+
+/// Guías magnéticas inteligentes de alineación para Modo Studio (centro de hoja + capas hermanas).
+/// `others`: [x, y, w, h, ...] de capas visibles no activas.
+/// `out_res`: [snapDx, snapDy, hasGx, gx, hasGy, gy].
+@export("blood_studio_snap_align")
+pub fn blood_studio_snap_align(
+    bx: f32,
+    by: f32,
+    bw: f32,
+    bh: f32,
+    page_w: f32,
+    page_h: f32,
+    others: [f32],
+    tol: f32,
+    mut out_res: [f32],
+) -> u32 {
+    if out_res.len < 6u64 {
+        return 0u32
+    }
+    let bcx: f32 = bx + bw * 0.5f32
+    let bcy: f32 = by + bh * 0.5f32
+    let br: f32 = bx + bw
+    let bb: f32 = by + bh
+
+    let best_dx: f32 = 0.0f32
+    let best_dy: f32 = 0.0f32
+    let min_ex: f32 = tol + 1.0f32
+    let min_ey: f32 = tol + 1.0f32
+    let has_gx: f32 = 0.0f32
+    let gx: f32 = 0.0f32
+    let has_gy: f32 = 0.0f32
+    let gy: f32 = 0.0f32
+
+    // 1) Centro de página
+    let pcx: f32 = page_w * 0.5f32
+    let pcy: f32 = page_h * 0.5f32
+    let ex_pc: f32 = abs_f32(bcx - pcx)
+    if ex_pc < min_ex {
+        min_ex = ex_pc
+        best_dx = pcx - bcx
+        has_gx = 1.0f32
+        gx = pcx
+    }
+    let ey_pc: f32 = abs_f32(bcy - pcy)
+    if ey_pc < min_ey {
+        min_ey = ey_pc
+        best_dy = pcy - bcy
+        has_gy = 1.0f32
+        gy = pcy
+    }
+
+    // 2) Bordes y centros de capas hermanas
+    let n: u64 = others.len / 4u64
+    let i: u64 = 0u64
+    while i < n {
+        let p: u64 = i * 4u64
+        let ox: f32 = others[p]
+        let oy: f32 = others[p + 1u64]
+        let ow: f32 = others[p + 2u64]
+        let oh: f32 = others[p + 3u64]
+        if ow >= 0.0f32 {
+            let ocx: f32 = ox + ow * 0.5f32
+            let ocy: f32 = oy + oh * 0.5f32
+            let orr: f32 = ox + ow
+            let obb: f32 = oy + oh
+
+            let e1: f32 = abs_f32(bcx - ocx)
+            if e1 < min_ex { min_ex = e1; best_dx = ocx - bcx; has_gx = 1.0f32; gx = ocx }
+            let e2: f32 = abs_f32(bx - ox)
+            if e2 < min_ex { min_ex = e2; best_dx = ox - bx; has_gx = 1.0f32; gx = ox }
+            let e3: f32 = abs_f32(br - orr)
+            if e3 < min_ex { min_ex = e3; best_dx = orr - br; has_gx = 1.0f32; gx = orr }
+
+            let f1: f32 = abs_f32(bcy - ocy)
+            if f1 < min_ey { min_ey = f1; best_dy = ocy - bcy; has_gy = 1.0f32; gy = ocy }
+            let f2: f32 = abs_f32(by - oy)
+            if f2 < min_ey { min_ey = f2; best_dy = oy - by; has_gy = 1.0f32; gy = oy }
+            let f3: f32 = abs_f32(bb - obb)
+            if f3 < min_ey { min_ey = f3; best_dy = obb - bb; has_gy = 1.0f32; gy = obb }
+        }
+        i += 1u64
+    }
+
+    out_res[0u64] = best_dx
+    out_res[1u64] = best_dy
+    out_res[2u64] = has_gx
+    out_res[3u64] = gx
+    out_res[4u64] = has_gy
+    out_res[5u64] = gy
+    1u32
+}
+
+/// Agrupa bloques de texto PDF/OCR en la misma línea base para Modo Arquitecto.
+/// `boxes`: [x, y, w, h, ...] ya ordenados por (y, x).
+/// `out_merged_boxes`: [x, y, w, h, ...] de los grupos resultantes.
+/// `out_groups`: índice de grupo asignado a cada bloque de entrada.
+/// Devuelve la cantidad de líneas/grupos fusionados.
+@export("blood_arch_merge_lines")
+pub fn blood_arch_merge_lines(
+    boxes: [f32],
+    mut out_merged_boxes: [f32],
+    mut out_groups: [u32],
+) -> u32 {
+    let n: u64 = boxes.len / 4u64
+    if n == 0u64 || out_merged_boxes.len < n * 4u64 || out_groups.len < n {
+        return 0u32
+    }
+    // Primer grupo = bloque 0
+    out_merged_boxes[0u64] = boxes[0u64]
+    out_merged_boxes[1u64] = boxes[1u64]
+    out_merged_boxes[2u64] = boxes[2u64]
+    out_merged_boxes[3u64] = boxes[3u64]
+    out_groups[0u64] = 0u32
+
+    let g_idx: u64 = 0u64
+    let i: u64 = 1u64
+    while i < n {
+        let bo: u64 = i * 4u64
+        let bx: f32 = boxes[bo]
+        let by: f32 = boxes[bo + 1u64]
+        let bw: f32 = boxes[bo + 2u64]
+        let bh: f32 = boxes[bo + 3u64]
+
+        let go: u64 = g_idx * 4u64
+        let gx: f32 = out_merged_boxes[go]
+        let gy: f32 = out_merged_boxes[go + 1u64]
+        let gw: f32 = out_merged_boxes[go + 2u64]
+        let gh: f32 = out_merged_boxes[go + 3u64]
+
+        let max_h: f32 = max_f32(gh, bh)
+        let gap: f32 = bx - (gx + gw)
+        let max_gap: f32 = max_f32(0.035f32, gh * 1.4f32)
+
+        if abs_f32(gy - by) <= max_h * 0.45f32 &&
+           abs_f32(gh - bh) <= max_h * 0.45f32 &&
+           gap < max_gap && gap > -0.015f32 {
+            let nx: f32 = min_f32(gx, bx)
+            let ny: f32 = min_f32(gy, by)
+            let nr: f32 = max_f32(gx + gw, bx + bw)
+            let nb: f32 = max_f32(gy + gh, by + bh)
+            out_merged_boxes[go] = nx
+            out_merged_boxes[go + 1u64] = ny
+            out_merged_boxes[go + 2u64] = nr - nx
+            out_merged_boxes[go + 3u64] = nb - ny
+            out_groups[i] = u64_to_u32(g_idx)
+        } else {
+            g_idx += 1u64
+            let ngo: u64 = g_idx * 4u64
+            out_merged_boxes[ngo] = bx
+            out_merged_boxes[ngo + 1u64] = by
+            out_merged_boxes[ngo + 2u64] = bw
+            out_merged_boxes[ngo + 3u64] = bh
+            out_groups[i] = u64_to_u32(g_idx)
+        }
+        i += 1u64
+    }
+    u64_to_u32(g_idx + 1u64)
+}
+
+/// Alineación magnética (columnas/filas) en coordenadas normalizadas [0..1] para Modo Arquitecto.
+/// `others`: [x, y, w, h, ...].
+/// `out_res`: [snappedX, snappedY, hasVx, vx, hasHy, hy].
+@export("blood_arch_snap_drag")
+pub fn blood_arch_snap_drag(
+    ix: f32,
+    iy: f32,
+    iw: f32,
+    ih: f32,
+    others: [f32],
+    tol: f32,
+    mut out_res: [f32],
+) -> u32 {
+    if out_res.len < 6u64 {
+        return 0u32
+    }
+    let sx: f32 = ix
+    let sy: f32 = iy
+    let icx: f32 = ix + iw * 0.5f32
+    let icy: f32 = iy + ih * 0.5f32
+    let ir: f32 = ix + iw
+    let ib: f32 = iy + ih
+
+    let min_ex: f32 = tol + 0.0001f32
+    let min_ey: f32 = tol + 0.0001f32
+    let has_vx: f32 = 0.0f32
+    let vx: f32 = 0.0f32
+    let has_hy: f32 = 0.0f32
+    let hy: f32 = 0.0f32
+
+    // Centro horizontal de página (0.5)
+    let ex_mid: f32 = abs_f32(icx - 0.5f32)
+    if ex_mid < min_ex {
+        min_ex = ex_mid
+        sx = 0.5f32 - iw * 0.5f32
+        has_vx = 1.0f32
+        vx = 0.5f32
+    }
+
+    let n: u64 = others.len / 4u64
+    let i: u64 = 0u64
+    while i < n {
+        let p: u64 = i * 4u64
+        let ox: f32 = others[p]
+        let oy: f32 = others[p + 1u64]
+        let ow: f32 = others[p + 2u64]
+        let oh: f32 = others[p + 3u64]
+        let ocx: f32 = ox + ow * 0.5f32
+        let ocy: f32 = oy + oh * 0.5f32
+        let orr: f32 = ox + ow
+        let obb: f32 = oy + oh
+
+        let ex1: f32 = abs_f32(ix - ox)
+        if ex1 < min_ex { min_ex = ex1; sx = ox; has_vx = 1.0f32; vx = ox }
+        let ex2: f32 = abs_f32(icx - ocx)
+        if ex2 < min_ex { min_ex = ex2; sx = ocx - iw * 0.5f32; has_vx = 1.0f32; vx = ocx }
+        let ex3: f32 = abs_f32(ir - orr)
+        if ex3 < min_ex { min_ex = ex3; sx = orr - iw; has_vx = 1.0f32; vx = orr }
+
+        let ey1: f32 = abs_f32(iy - oy)
+        if ey1 < min_ey { min_ey = ey1; sy = oy; has_hy = 1.0f32; hy = oy }
+        let ey2: f32 = abs_f32(icy - ocy)
+        if ey2 < min_ey { min_ey = ey2; sy = ocy - ih * 0.5f32; has_hy = 1.0f32; hy = ocy }
+        let ey3: f32 = abs_f32(ib - obb)
+        if ey3 < min_ey { min_ey = ey3; sy = obb - ih; has_hy = 1.0f32; hy = obb }
+
+        i += 1u64
+    }
+
+    out_res[0u64] = clamp_f32(sx, 0.0f32, 0.96f32)
+    out_res[1u64] = clamp_f32(sy, 0.0f32, 0.96f32)
+    out_res[2u64] = has_vx
+    out_res[3u64] = vx
+    out_res[4u64] = has_hy
+    out_res[5u64] = hy
+    1u32
+}
+
+/// Calcula bounding box y ajuste óptimo de cámara [minX, minY, maxX, maxY, scale, camX, camY]
+/// en una sola pasada Blood WASM para Modo Diagrama (fitToView, minimapa y exportación HD).
+@export("blood_diagram_bounds_fit")
+pub fn blood_diagram_bounds_fit(
+    nodes: [f32],
+    view_w: f32,
+    view_h: f32,
+    pad: f32,
+    min_sc: f32,
+    max_sc: f32,
+    mut out_fit: [f32],
+) -> u32 {
+    let n: u64 = nodes.len / 4u64
+    if n == 0u64 || out_fit.len < 7u64 {
+        return 0u32
+    }
+    let hw0: f32 = nodes[2u64] * 0.5f32
+    let hh0: f32 = nodes[3u64] * 0.5f32
+    let min_x: f32 = nodes[0u64] - hw0
+    let max_x: f32 = nodes[0u64] + hw0
+    let min_y: f32 = nodes[1u64] - hh0
+    let max_y: f32 = nodes[1u64] + hh0
+
+    let i: u64 = 1u64
+    while i < n {
+        let p: u64 = i * 4u64
+        let cx: f32 = nodes[p]
+        let cy: f32 = nodes[p + 1u64]
+        let hw: f32 = nodes[p + 2u64] * 0.5f32
+        let hh: f32 = nodes[p + 3u64] * 0.5f32
+        let l: f32 = cx - hw
+        let r: f32 = cx + hw
+        let t: f32 = cy - hh
+        let b: f32 = cy + hh
+        if l < min_x { min_x = l }
+        if r > max_x { max_x = r }
+        if t < min_y { min_y = t }
+        if b > max_y { max_y = b }
+        i += 1u64
+    }
+
+    let bw: f32 = max_f32(160.0f32, (max_x - min_x) + pad * 2.0f32)
+    let bh: f32 = max_f32(160.0f32, (max_y - min_y) + pad * 2.0f32)
+    let vh_eff: f32 = max_f32(40.0f32, view_h - 46.0f32)
+    let raw_sc: f32 = min_f32(view_w / bw, vh_eff / bh)
+    let sc: f32 = clamp_f32(raw_sc, min_sc, max_sc)
+    let cam_x: f32 = view_w * 0.5f32 - ((min_x + max_x) * 0.5f32) * sc
+    let cam_y: f32 = view_h * 0.5f32 - ((min_y + max_y) * 0.5f32) * sc
+
+    out_fit[0u64] = min_x
+    out_fit[1u64] = min_y
+    out_fit[2u64] = max_x
+    out_fit[3u64] = max_y
+    out_fit[4u64] = sc
+    out_fit[5u64] = cam_x
+    out_fit[6u64] = cam_y
+    1u32
+}
+
+/// Frustum / Viewport culling rápido en Blood WASM para diagramas grandes.
+/// `nodes`: [x, y, w, h, ...]. Marca `out_vis[i] = 1` si el nodo está dentro del viewport + margen.
+/// Devuelve el número de nodos visibles.
+@export("blood_diagram_viewport_cull")
+pub fn blood_diagram_viewport_cull(
+    nodes: [f32],
+    vx0: f32,
+    vy0: f32,
+    vx1: f32,
+    vy1: f32,
+    margin: f32,
+    mut out_vis: [u32],
+) -> u32 {
+    let n: u64 = nodes.len / 4u64
+    if n == 0u64 || out_vis.len < n {
+        return 0u32
+    }
+    let lx: f32 = vx0 - margin
+    let rx: f32 = vx1 + margin
+    let ty: f32 = vy0 - margin
+    let by: f32 = vy1 + margin
+    let vis_cnt: u32 = 0u32
+    let i: u64 = 0u64
+    while i < n {
+        let p: u64 = i * 4u64
+        let cx: f32 = nodes[p]
+        let cy: f32 = nodes[p + 1u64]
+        let hw: f32 = nodes[p + 2u64] * 0.5f32
+        let hh: f32 = nodes[p + 3u64] * 0.5f32
+        if cx + hw >= lx && cx - hw <= rx && cy + hh >= ty && cy - hh <= by {
+            out_vis[i] = 1u32
+            vis_cnt += 1u32
+        } else {
+            out_vis[i] = 0u32
+        }
+        i += 1u64
+    }
+    vis_cnt
+}
+
+/// Ancla del paquete para retener el módulo completo en `--emit cdylib`.
+pub fn root() -> u32 {
+    version_core()
+}

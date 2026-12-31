@@ -50,7 +50,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
-  <img src="https://img.shields.io/badge/Motor-Rust_WASM_+_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust WASM + Kotlin" />
+  <img src="https://img.shields.io/badge/Motor-Rust_%2B_Blood_WASM_%2B_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust + Blood WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
   <a href="https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9">
     <img src="https://img.shields.io/badge/VirusTotal-0%2F67_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/67 Limpio" />
@@ -64,30 +64,32 @@
 </p>
 
 <p align="center">
-  <strong>Suite profesional de edición PDF 100% local para Android, impulsada por arquitectura híbrida nativa en Kotlin, Rust (WebAssembly) y PdfRenderer.</strong><br/>
+  <strong>Suite profesional de edición PDF 100% local para Android, impulsada por arquitectura híbrida multinúcleo en Kotlin, Rust y Blood (WebAssembly paralelo) y PdfRenderer.</strong><br/>
   Tus documentos jamás salen de tu dispositivo. Sin nube · Sin rastreadores · Sin anuncios · Sin suscripciones.
 </p>
 
 ---
 
-## 🚀 Arquitectura y Rendimiento Turbo Híbrido
+## 🚀 Arquitectura y Rendimiento Turbo Híbrido (v3.0.2)
 
-**EEnigmaPDF** combina tecnologías nativas y web de alto desempeño para ofrecer fluidez de escritorio directamente en tu teléfono Android, sin depender de servidores externos:
+**EEnigmaPDF** combina tecnologías nativas y dos motores WebAssembly paralelos para ofrecer fluidez de escritorio directamente en tu teléfono Android, sin depender de servidores externos:
 
 | Capa del sistema | Tecnología | Función principal |
 | :--- | :--- | :--- |
-| **Motor de renderizado PDF** | **Android `PdfRenderer` (C++ / PDFium)** | Renderizado y compresión de páginas en paralelo con mínimo consumo de RAM. |
-| **Aceleración de imagen** | **Rust → WebAssembly (`eenigma_turbo.wasm`)** | Detección de bordes Otsu + Hull convexo, homografía proyectiva 8×8 y filtros de escaneo a velocidad nativa. |
+| **Motor de renderizado PDF** | **Android `PdfRenderer` (C++ / PDFium)** | Renderizado con caché LRU nativa de 24 MB y mínimo consumo de RAM. |
+| **Motor principal WASM** | **Rust → WebAssembly (`eenigma_turbo.wasm`)** | Detección de bordes Otsu + Hull convexo, homografía 8×8, filtros LUT de 256 entradas, iluminación de fondo y *unsharp mask* nativo. |
+| **Micro-módulo paralelo WASM** | **Blood → WebAssembly (`eenigma_blood.wasm`)** | Acelerador *freestanding* en paralelo: motor físico *Force-Directed* + anti-solapamiento AABB para diagramas, análisis RGBA rápido y 5.ª capa de ADN forense. |
 | **Reconocimiento de texto (OCR)** | **Google ML Kit OCR (100% offline)** | Extracción local de texto editable en documentos escaneados e imágenes sin conexión. |
-| **Exportación vectorial híbrida** | **`pdf-lib` + `PDF.js`** | Conserva páginas vectoriales intactas y escribe comentarios nativos `/Annots`. |
-| **Núcleo Android y red local** | **Kotlin · `NsdManager` · `PrintManager`** | Apertura directa desde gestor de archivos, cámara HD y descubrimiento mDNS de impresoras Wi-Fi. |
-| **Experiencia táctil y sonora** | **HTML5 · CSS3 · JavaScript ES6+ · Web Audio API** | Interfaz ejecutiva fluida a 60 fps, memoria persistente en `IndexedDB` y sonidos psicoacústicos sintetizados. |
+| **Exportación vectorial híbrida** | **`pdf-lib` (carga bajo demanda) + `PDF.js`** | Conserva páginas vectoriales intactas y escribe comentarios nativos `/Annots`. |
+| **Núcleo Android y red local** | **Kotlin · `ioExecutor` · `NsdManager` · `PrintManager`** | Guardado e impresión asíncronos fuera del hilo UI, apertura directa desde archivos, cámara HD y descubrimiento mDNS de impresoras Wi-Fi. |
+| **Experiencia táctil y sonora** | **HTML5 · CSS3 · JavaScript ES6+ · Web Audio API** | Arranque diferido bajo demanda, interfaz optimizada para GPUs móviles a 60 fps, memoria persistente `IndexedDB v2` deduplicada y sonidos psicoacústicos. |
 
 ---
 
 ## ✨ Suite Completa de Herramientas
 
 ### 🏛️ Modo Arquitecto (Edición Estructural de PDF)
+- **Selector visual automático de páginas** al entrar desde *Editar → Modo Arquitecto* sin páginas previamente seleccionadas, con miniaturas, selección rápida (*Todas / Solo actual*) y navegación fluida `‹ / ›` entre las páginas elegidas.
 - Inspección y edición directa de **texto, imágenes (con captura instantánea de píxeles originales), parches profesionales y comentarios/anotaciones nativas (`/Annots`)** en una o varias páginas.
 - **Gestor de capas estilo Studio con arrastre táctil (`≡`):** reordena capas arrastrándolas con el dedo arriba o abajo, mueve al frente/atrás con orden Z real y activa/desactiva cualquier capa con el botón de ojo.
 - **OCR automático sin conexión** cuando detecta páginas escaneadas sin texto incrustado.
@@ -96,7 +98,7 @@
 
 ### 🧠 Modo Diagrama Pro (Mapas Mentales y Diagramas de Flujo)
 - **Lienzo vectorial infinito a 60 fps** (Pointer Capture, guías láser magnéticas de alineación, minimapa interactivo en vivo y 6 estilos de hoja).
-- **14 formas profesionales** (Mapa Mental, Flujo ISO, Base de Datos, Documento, Subproceso, Nube, Contenedor/Grupo), **8 plantillas ejecutivas**, **5 algoritmos de auto-ordenamiento** y **generador rápido desde texto**.
+- **14 formas profesionales** (Mapa Mental, Flujo ISO, Base de Datos, Documento, Subproceso, Nube, Contenedor/Grupo), **8 plantillas ejecutivas**, **6 algoritmos de auto-ordenamiento** (incluyendo el nuevo **Orgánico Físico acelerado por Blood WASM** con anti-colisiones AABB) y **generador rápido desde texto**.
 - **Selección individual o en conjunto:** marco de selección múltiple, movimiento y redimensionamiento fluido desde las **4 esquinas** tanto de un objeto como de bloques completos, además de alineación y distribución grupal.
 - **Estudio de conectores («Vincular»):** elige origen, destino, 5 tipos de ruta (*Curva, Ortogonal 90°, Codo L, Recta, Arco*), 5 tipos de puntas (*→, ↔, ●→, ◆→, —*), grosor, color sincronizado y etiquetas con vista previa en vivo.
 - **Exportación directa** a página **PDF HD (2400 px)**, **PNG HD**, **SVG vectorial** o **proyecto editable `.json`**.
@@ -105,6 +107,7 @@
 - Al compartir o abrir un PDF directamente con EEnigmaPDF, se abre en un **visor de lectura inmersivo** con modo continuo o página individual, ventana deslizante de memoria para libros extensos, filtros visuales (*Papel, Sepia, Noche*), miniaturas, salto rápido de página, OCR/copiado, impresión Wi-Fi y botón directo **«Editar»** para entrar al estudio completo.
 
 ### 🎨 Modo Studio Pro (Anotación y Dibujo Avanzado)
+- **Selector visual automático de páginas y navegación multipágina (`‹ / ›`)** al entrar desde *Editar → Modo Studio*, guardando automáticamente cada hoja al avanzar entre tus páginas seleccionadas.
 - **Doble búfer *offscreen* a 60/120 fps** para trazos y movimiento sin retraso + **reordenamiento táctil de capas arrastrando con el dedo (`≡`)**.
 - **Paletas profesionales ampliadas:** 18 tintas seleccionadas, 12 marcatextos neón y selector RGB libre.
 - **4 puntas reales de pluma** (*Bolígrafo, Caligrafía estilográfica, Plumón y Lápiz*) y **3 estilos de resaltador** (*Marcatextos multiply que no tapa el texto, Pincel suave y Subrayador recto automático*).
@@ -204,9 +207,9 @@
 
 | Verificación oficial | Detalle |
 | :--- | :--- |
-| **Estado del análisis** | ✅ **0 / 67 motores antivirus** — *No security vendors flagged this file as malicious* |
-| **Archivo certificado** | `EEnigmaPDF.apk` (`v3.0.1` · `versionCode 301` · `44.98 MB`) |
-| **Huella SHA-256** | `62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9` |
+| **Estado del análisis (v3.0.1)** | ✅ **0 / 67 motores antivirus** — *No security vendors flagged this file as malicious* |
+| **Último APK publicado (`v3.0.2`)** | `EEnigmaPDF.apk` (`v3.0.2` · `versionCode 302`) · SHA-256: `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` |
+| **Huella SHA-256 certificada (v3.0.1)** | `62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9` |
 | **Reporte verificable en vivo** | **[Abrir certificado oficial en VirusTotal ↗](https://www.virustotal.com/gui/file/62b3627463167a32c24ed37e35ad40ec0a3296d6d494edb2e3508eb5fa3ecaa9)** |
 
 ---

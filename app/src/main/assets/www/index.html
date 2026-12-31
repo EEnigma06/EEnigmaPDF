@@ -162,21 +162,42 @@
             <div class="credits-alias">« EEnigma06 »</div>
             <div class="credits-divider"></div>
             <div class="credits-description">
-                Suite profesional de edición de PDF desarrollada con arquitectura híbrida en Kotlin,
-                Rust (WebAssembly), HTML5, CSS3 y JavaScript. Procesamiento 100% local en el dispositivo
-                con motor nativo PdfRenderer, OCR sin conexión y privacidad total sin servidores externos.
+                Suite profesional de edición de PDF desarrollada con arquitectura híbrida multinúcleo en
+                <strong>Kotlin</strong>, <strong>Rust</strong> y <strong>Blood</strong> (WebAssembly paralelo),
+                junto con <strong>HTML5</strong>, <strong>CSS3</strong>, <strong>SVG</strong> y
+                <strong>JavaScript ES6+</strong>. Procesamiento 100% local en el dispositivo con motor nativo
+                PdfRenderer, OCR sin conexión y privacidad total sin servidores externos.
             </div>
-            <div class="credits-tech">
-                <span class="credits-tech-tag">Kotlin</span>
-                <span class="credits-tech-tag">Rust · WebAssembly</span>
-                <span class="credits-tech-tag">HTML5</span>
-                <span class="credits-tech-tag">CSS3</span>
-                <span class="credits-tech-tag">JavaScript ES6+</span>
-                <span class="credits-tech-tag">PdfRenderer</span>
-                <span class="credits-tech-tag">ML Kit OCR</span>
-                <span class="credits-tech-tag">PDF.js</span>
-                <span class="credits-tech-tag">pdf-lib</span>
-                <span class="credits-tech-tag">Web Audio API</span>
+            <div class="credits-stack" aria-label="Lenguajes y tecnologías utilizadas">
+                <div class="credits-stack-group">
+                    <div class="credits-stack-label">⚙️ Núcleo Nativo y WebAssembly</div>
+                    <div class="credits-tech">
+                        <span class="credits-tech-tag tag-kotlin"><span class="ct-dot"></span>Kotlin</span>
+                        <span class="credits-tech-tag tag-rust"><span class="ct-dot"></span>Rust · WASM</span>
+                        <span class="credits-tech-tag tag-blood"><span class="ct-dot"></span>Blood · WASM</span>
+                        <span class="credits-tech-tag tag-cpp"><span class="ct-dot"></span>PDFium C++</span>
+                    </div>
+                </div>
+                <div class="credits-stack-group">
+                    <div class="credits-stack-label">🎨 Lenguajes Web y Gráficos</div>
+                    <div class="credits-tech">
+                        <span class="credits-tech-tag tag-js"><span class="ct-dot"></span>JavaScript ES6+</span>
+                        <span class="credits-tech-tag tag-html"><span class="ct-dot"></span>HTML5</span>
+                        <span class="credits-tech-tag tag-css"><span class="ct-dot"></span>CSS3</span>
+                        <span class="credits-tech-tag tag-gfx"><span class="ct-dot"></span>Canvas 2D</span>
+                        <span class="credits-tech-tag tag-gfx"><span class="ct-dot"></span>SVG</span>
+                    </div>
+                </div>
+                <div class="credits-stack-group">
+                    <div class="credits-stack-label">📄 Motores PDF, IA Local y Audio</div>
+                    <div class="credits-tech">
+                        <span class="credits-tech-tag"><span class="ct-dot"></span>PdfRenderer</span>
+                        <span class="credits-tech-tag"><span class="ct-dot"></span>ML Kit OCR</span>
+                        <span class="credits-tech-tag"><span class="ct-dot"></span>PDF.js</span>
+                        <span class="credits-tech-tag"><span class="ct-dot"></span>pdf-lib</span>
+                        <span class="credits-tech-tag"><span class="ct-dot"></span>Web Audio API</span>
+                    </div>
+                </div>
             </div>
             <div class="credits-year">© 2026 — Todos los derechos reservados</div>
 
@@ -479,7 +500,11 @@
                 <button type="button" class="studio-icon-btn" id="studioCloseBtn" aria-label="Salir del editor">✕</button>
                 <div class="studio-title-wrap">
                     <span class="studio-title">Studio</span>
-                    <span class="studio-page-badge" id="studioPageBadge">Pág. 1</span>
+                    <div class="studio-page-nav">
+                        <button type="button" class="studio-nav-btn" id="studioPrevPageBtn" aria-label="Página anterior seleccionada" style="display:none;">‹</button>
+                        <span class="studio-page-badge" id="studioPageBadge">Pág. 1</span>
+                        <button type="button" class="studio-nav-btn" id="studioNextPageBtn" aria-label="Siguiente página seleccionada" style="display:none;">›</button>
+                    </div>
                 </div>
             </div>
             <div class="studio-header-actions">
@@ -1284,16 +1309,12 @@
     <script>
         window.__EENIGMA_BUILTIN_GESTURES__ = true;
     </script>
-    <script src="./lib/pdfjs/pdf.min.js"></script>
-    <script src="./lib/pdf-lib/pdf-lib.min.js"></script>
-    <script src="./js/turbo_wasm.js"></script>
-    <script src="./js/sound_fx.js"></script>
-    <script src="./js/studio.js"></script>
-    <script src="./js/scanner.js"></script>
-    <script src="./js/architect.js"></script>
-    <script src="./js/printer.js"></script>
-    <script src="./js/reader.js"></script>
-    <script src="./js/diagram.js"></script>
-    <script src="./js/app.js"></script>
+    <!-- Carga inicial mínima diferida (editores y pdf-lib se cargan bajo demanda para arranque instantáneo) -->
+    <script defer src="./lib/pdfjs/pdf.min.js"></script>
+    <script defer src="./js/turbo_wasm.js"></script>
+    <script defer src="./js/blood_wasm.js"></script>
+    <script defer src="./js/sound_fx.js"></script>
+    <script defer src="./js/reader.js"></script>
+    <script defer src="./js/app.js"></script>
 </body>
 </html>
