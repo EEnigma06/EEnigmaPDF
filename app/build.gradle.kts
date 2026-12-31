@@ -22,7 +22,7 @@ android {
         applicationId = "com.eenigma06.eenigmapdf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 300          // Lanzamiento oficial v3.0.0 · Release
+        versionCode = 301          // Lanzamiento oficial v3.0.1 · Release
         versionName = "3.0.1"
 
         // ── Colofón digital: la firma del artesano cifrada en el binario ──
