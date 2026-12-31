@@ -147,6 +147,12 @@
   <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap08.jpg" width="215" alt="EEnigmaPDF - Captura 08" />
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap09.jpg" width="215" alt="EEnigmaPDF - Modo Diagrama Pro: Mapa Mental" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap10.jpg" width="215" alt="EEnigmaPDF - Modo Diagrama Pro: Diagrama de Flujo ISO" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap11.jpg" width="215" alt="EEnigmaPDF - Modo Diagrama Pro: Organigrama Ejecutivo" />
+</p>
+
 ---
 
 ## ☕ Apoya el proyecto y envía tus sugerencias
