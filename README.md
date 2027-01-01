@@ -189,16 +189,32 @@ Accesibles tanto desde el botón dedicado en el inicio como desde **Editar → M
       <a href="https://paypal.me/EEnigmaCeroseis"><strong>paypal.me/EEnigmaCeroseis</strong></a>
     </td>
     <td align="center">
-      <a href="https://mpago.li/11P8o6i">
-        <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" />
-      </a><br/>
+      <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/mercadopago_qr.png?v=2" width="210" alt="Código QR de Mercado Pago - Edwin Eduardo Platas" /><br/>
       <code>CLABE: 722969017491235854</code><br/>
-      <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub><br/>
-      También puedes aportar directamente desde este enlace:<br/>
-      <a href="https://mpago.li/11P8o6i"><strong>https://mpago.li/11P8o6i</strong></a>
+      <sub>Concepto: <strong>Invitame una Coquita</strong> · Ref: <code>130699</code></sub>
     </td>
   </tr>
 </table>
+
+### 🔥 Niveles de Donación Voluntaria (Mercado Pago)
+
+<p align="center">
+  Elige el nivel con el que deseas impulsar <strong>EEnigmaPDF</strong> y ayudar a que siga siendo 100% gratis, sin anuncios y sin suscripciones:
+</p>
+
+<p align="center">
+  <a href="https://mpago.li/11P8o6i" title="EEnigmaPDF - Nivel 1: Ceniza">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/donate-tier-1-ceniza.svg" width="265" alt="EEnigmaPDF - Nivel 1: Ceniza" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://mpago.li/1NBdTQC" title="EEnigmaPDF - Nivel 2: Brasa">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/donate-tier-2-brasa.svg" width="265" alt="EEnigmaPDF - Nivel 2: Brasa" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://mpago.li/1QMPwEm" title="EEnigmaPDF - Nivel 3: Fénix">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/donate-tier-3-fenix.svg" width="265" alt="EEnigmaPDF - Nivel 3: Fénix" />
+  </a>
+</p>
 
 ---
 
