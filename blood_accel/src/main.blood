@@ -856,6 +856,245 @@ pub fn blood_diagram_viewport_cull(
     vis_cnt
 }
 
+@inline
+fn clamp_u32_to_u8(v: u32) -> u8 {
+    let c: u32 = if v > 255u32 { 255u32 } else { v }
+    let r: u8 = 0u8
+    if (c & 1u32) != 0u32 { r = r | 1u8 }
+    if (c & 2u32) != 0u32 { r = r | 2u8 }
+    if (c & 4u32) != 0u32 { r = r | 4u8 }
+    if (c & 8u32) != 0u32 { r = r | 8u8 }
+    if (c & 16u32) != 0u32 { r = r | 16u8 }
+    if (c & 32u32) != 0u32 { r = r | 32u8 }
+    if (c & 64u32) != 0u32 { r = r | 64u8 }
+    if (c & 128u32) != 0u32 { r = r | 128u8 }
+    r
+}
+
+@inline
+fn abs_diff_u32(a: u32, b: u32) -> u32 {
+    if a >= b { a - b } else { b - a }
+}
+
+/// Laboratorio Espectral Forense in-place en Blood WASM:
+/// mode 1 = Micro-puntos impresora (Canal Amarillo / MIC en falso color cian)
+/// mode 2 = Rescate Térmico / UV (estiramiento adaptativo de tinta desvanecida)
+/// mode 3 = Mapa de Anomalías / Gradiente Forense (bordes y retoques en mapa térmico)
+/// mode 4 = Plano de Bits LSB (revela esteganografía en bit 0 de R/G/B)
+@export("blood_spectral_enhance")
+pub fn blood_spectral_enhance(
+    mut rgba: [u8],
+    w: u32,
+    h: u32,
+    mode: u32,
+    gain_pct: u32,
+) -> u32 {
+    if w == 0u32 || h == 0u32 || rgba.len < 4u64 {
+        return 0u32
+    }
+    let wu: u64 = u32_to_u64(w)
+    let hu: u64 = u32_to_u64(h)
+    let px_total: u64 = wu * hu
+    if rgba.len < px_total * 4u64 {
+        return 0u32
+    }
+    let g_pct: u32 = if gain_pct < 25u32 { 25u32 } else if gain_pct > 500u32 { 500u32 } else { gain_pct }
+
+    if mode == 1u32 {
+        // Canal Amarillo / Micro-puntos MIC (aisla (R+G)/2 - B)
+        let i: u64 = 0u64
+        while i < px_total {
+            let p: u64 = i * 4u64
+            let r: u32 = u8_to_u32(rgba[p])
+            let g: u32 = u8_to_u32(rgba[p + 1u64])
+            let b: u32 = u8_to_u32(rgba[p + 2u64])
+            let rg: u32 = (r + g) >> 1u32
+            let yellow: u32 = if rg > b { rg - b } else { 0u32 }
+            let amp: u32 = (yellow * g_pct * 4u32) / 100u32
+            let v: u32 = if amp > 255u32 { 255u32 } else { amp }
+            rgba[p] = clamp_u32_to_u8(v >> 2u32)
+            rgba[p + 1u64] = clamp_u32_to_u8(v)
+            rgba[p + 2u64] = clamp_u32_to_u8(if v > 16u32 { 255u32 } else { 18u32 + (v * 6u32) })
+            rgba[p + 3u64] = 255u8
+            i += 1u64
+        }
+        return 1u32
+    }
+
+    if mode == 2u32 {
+        // Rescate Térmico / UV: estiramiento de rango dinámico real + realce tinta débil
+        let min_l: u32 = 255u32
+        let max_l: u32 = 0u32
+        let s: u64 = 0u64
+        while s < px_total {
+            let p: u64 = s * 4u64
+            let r: u32 = u8_to_u32(rgba[p])
+            let g: u32 = u8_to_u32(rgba[p + 1u64])
+            let b: u32 = u8_to_u32(rgba[p + 2u64])
+            // Priorizar canal azul/verde donde sobrevive tinta térmica/azul tenue
+            let lum: u32 = (54u32 * r + 112u32 * g + 90u32 * b) >> 8u32
+            if lum < min_l { min_l = lum }
+            if lum > max_l { max_l = lum }
+            s += 4u64
+        }
+        let span: u32 = if max_l > min_l + 8u32 { max_l - min_l } else { 16u32 }
+        let i: u64 = 0u64
+        while i < px_total {
+            let p: u64 = i * 4u64
+            let r: u32 = u8_to_u32(rgba[p])
+            let g: u32 = u8_to_u32(rgba[p + 1u64])
+            let b: u32 = u8_to_u32(rgba[p + 2u64])
+            let lum: u32 = (54u32 * r + 112u32 * g + 90u32 * b) >> 8u32
+            let shifted: u32 = if lum > min_l { lum - min_l } else { 0u32 }
+            let norm: u32 = (shifted * 255u32) / span
+            // Empujar tonos oscuros/medios con ganancia ajustable
+            let inv: u32 = if norm < 255u32 { 255u32 - norm } else { 0u32 }
+            let boosted_ink: u32 = (inv * g_pct) / 100u32
+            let out_v: u32 = if boosted_ink >= 255u32 { 0u32 } else { 255u32 - boosted_ink }
+            let o8: u8 = clamp_u32_to_u8(out_v)
+            rgba[p] = o8
+            rgba[p + 1u64] = o8
+            rgba[p + 2u64] = o8
+            rgba[p + 3u64] = 255u8
+            i += 1u64
+        }
+        return 1u32
+    }
+
+    if mode == 3u32 {
+        // Mapa de Anomalías / ELA local (gradiente de alta frecuencia en falso color térmico)
+        let y: u64 = 0u64
+        while y < hu {
+            let row: u64 = y * wu * 4u64
+            let x: u64 = 0u64
+            while x < wu {
+                let p: u64 = row + x * 4u64
+                let r: u32 = u8_to_u32(rgba[p])
+                let g: u32 = u8_to_u32(rgba[p + 1u64])
+                let b: u32 = u8_to_u32(rgba[p + 2u64])
+                let diff: u32 = 0u32
+                if x + 1u64 < wu {
+                    let pn: u64 = p + 4u64
+                    diff += abs_diff_u32(r, u8_to_u32(rgba[pn]))
+                    diff += abs_diff_u32(g, u8_to_u32(rgba[pn + 1u64]))
+                    diff += abs_diff_u32(b, u8_to_u32(rgba[pn + 2u64]))
+                }
+                if y + 1u64 < hu {
+                    let pd: u64 = p + wu * 4u64
+                    diff += abs_diff_u32(r, u8_to_u32(rgba[pd]))
+                    diff += abs_diff_u32(g, u8_to_u32(rgba[pd + 1u64]))
+                    diff += abs_diff_u32(b, u8_to_u32(rgba[pd + 2u64]))
+                }
+                let energy: u32 = (diff * g_pct) / 140u32
+                let e: u32 = if energy > 255u32 { 255u32 } else { energy }
+                if e < 64u32 {
+                    rgba[p] = clamp_u32_to_u8(6u32)
+                    rgba[p + 1u64] = clamp_u32_to_u8(12u32 + e * 2u32)
+                    rgba[p + 2u64] = clamp_u32_to_u8(28u32 + e * 3u32)
+                } else if e < 160u32 {
+                    let t: u32 = e - 64u32
+                    rgba[p] = clamp_u32_to_u8(t * 2u32)
+                    rgba[p + 1u64] = clamp_u32_to_u8(180u32 + (t >> 1u32))
+                    rgba[p + 2u64] = clamp_u32_to_u8(220u32 - t * 2u32)
+                } else {
+                    let t: u32 = e - 160u32
+                    rgba[p] = 255u8
+                    rgba[p + 1u64] = clamp_u32_to_u8(if 220u32 > t * 2u32 { 220u32 - t * 2u32 } else { 20u32 })
+                    rgba[p + 2u64] = clamp_u32_to_u8(35u32)
+                }
+                rgba[p + 3u64] = 255u8
+                x += 1u64
+            }
+            y += 1u64
+        }
+        return 1u32
+    }
+
+    if mode == 4u32 {
+        // Plano de Bits LSB (bit 0 de cada canal R/G/B amplificado 0 ó 255)
+        let i: u64 = 0u64
+        while i < px_total {
+            let p: u64 = i * 4u64
+            rgba[p] = if (rgba[p] & 1u8) != 0u8 { 255u8 } else { 0u8 }
+            rgba[p + 1u64] = if (rgba[p + 1u64] & 1u8) != 0u8 { 255u8 } else { 0u8 }
+            rgba[p + 2u64] = if (rgba[p + 2u64] & 1u8) != 0u8 { 255u8 } else { 0u8 }
+            rgba[p + 3u64] = 255u8
+            i += 1u64
+        }
+        return 1u32
+    }
+
+    0u32
+}
+
+/// Comparador visual píxel a píxel entre Versión A y Versión B en Blood WASM.
+/// Verde = tinta añadida en B, Rojo = tinta eliminada de A, Ámbar = color alterado.
+/// Devuelve la cantidad total de píxeles modificados.
+@export("blood_visual_diff")
+pub fn blood_visual_diff(
+    rgba_a: [u8],
+    rgba_b: [u8],
+    mut out_diff: [u8],
+    thr: u32,
+) -> u32 {
+    let min_ab: u64 = if rgba_a.len < rgba_b.len { rgba_a.len } else { rgba_b.len }
+    let len_bytes: u64 = if min_ab < out_diff.len { min_ab } else { out_diff.len }
+    let px_count: u64 = len_bytes / 4u64
+    if px_count == 0u64 {
+        return 0u32
+    }
+    let t: u32 = if thr < 4u32 { 4u32 } else { thr }
+    let changed: u32 = 0u32
+    let i: u64 = 0u64
+    while i < px_count {
+        let p: u64 = i * 4u64
+        let ra: u32 = u8_to_u32(rgba_a[p])
+        let ga: u32 = u8_to_u32(rgba_a[p + 1u64])
+        let ba: u32 = u8_to_u32(rgba_a[p + 2u64])
+        let rb: u32 = u8_to_u32(rgba_b[p])
+        let gb: u32 = u8_to_u32(rgba_b[p + 1u64])
+        let bb: u32 = u8_to_u32(rgba_b[p + 2u64])
+
+        let dr: u32 = abs_diff_u32(ra, rb)
+        let dg: u32 = abs_diff_u32(ga, gb)
+        let db: u32 = abs_diff_u32(ba, bb)
+        let max_d: u32 = if dr >= dg && dr >= db { dr } else if dg >= db { dg } else { db }
+
+        if max_d > t {
+            changed += 1u32
+            let lum_a: u32 = (77u32 * ra + 150u32 * ga + 29u32 * ba) >> 8u32
+            let lum_b: u32 = (77u32 * rb + 150u32 * gb + 29u32 * bb) >> 8u32
+            if lum_b + t < lum_a {
+                // Nuevo contenido / tinta añadida en B -> Verde esmeralda
+                out_diff[p] = 16u8
+                out_diff[p + 1u64] = 185u8
+                out_diff[p + 2u64] = 129u8
+            } else if lum_a + t < lum_b {
+                // Contenido eliminado respecto a A -> Rojo carmesí
+                out_diff[p] = 244u8
+                out_diff[p + 1u64] = 63u8
+                out_diff[p + 2u64] = 94u8
+            } else {
+                // Color o tono alterado -> Ámbar dorado
+                out_diff[p] = 245u8
+                out_diff[p + 1u64] = 158u8
+                out_diff[p + 2u64] = 11u8
+            }
+            out_diff[p + 3u64] = 255u8
+        } else {
+            // Fondo atenuado limpio para resaltar las diferencias
+            let lum: u32 = (77u32 * rb + 150u32 * gb + 29u32 * bb) >> 8u32
+            let soft: u8 = clamp_u32_to_u8(180u32 + (lum >> 2u32))
+            out_diff[p] = soft
+            out_diff[p + 1u64] = soft
+            out_diff[p + 2u64] = soft
+            out_diff[p + 3u64] = 255u8
+        }
+        i += 1u64
+    }
+    changed
+}
+
 /// Ancla del paquete para retener el módulo completo en `--emit cdylib`.
 pub fn root() -> u32 {
     version_core()

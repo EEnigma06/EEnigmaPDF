@@ -355,49 +355,80 @@
         } catch (e) { return false; }
     }
 
+    function safeHexColor(val) {
+        var s = String(val || '').trim();
+        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s) ? s : '';
+    }
+
+    function safeEnum(val, allowed, fallback) {
+        var s = String(val || '');
+        return allowed.indexOf(s) !== -1 ? s : fallback;
+    }
+
+    function safeDiagramId(val, prefix) {
+        var s = String(val || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        return s ? s.slice(0, 48) : newId(prefix);
+    }
+
+    var VALID_SHAPES = SHAPES.map(function (s) { return s.id; });
+    var VALID_PALETTE_IDS = PALETTE.map(function (p) { return p.id; });
+    var VALID_BADGE_IDS = BADGES.map(function (b) { return b.id; });
+    var VALID_FINISHES = ['soft', 'solid', 'gradient', 'outline'];
+    var VALID_BORDERS = ['solid', 'dashed', 'dotted'];
+    var VALID_FONTS = ['sans', 'serif', 'mono'];
+    var VALID_ALIGNS = ['left', 'center', 'right'];
+    var VALID_EDGE_STYLES = ['curve', 'ortho', 'straight', 'step', 'arc'];
+    var VALID_ARROWS = ['end', 'both', 'dot', 'none', 'diamond'];
+
     function normalizeNode(o) {
-        var shape = o.shape || 'rect';
+        o = (o && typeof o === 'object') ? o : {};
+        var shape = safeEnum(o.shape, VALID_SHAPES, 'rect');
         var defW = shape === 'group' ? 340 : (shape === 'central' ? 220 : (shape === 'circle' ? 112 : (shape === 'diamond' ? 176 : 180)));
         var defH = shape === 'group' ? 220 : (shape === 'central' ? 78 : (shape === 'circle' ? 112 : (shape === 'diamond' ? 108 : (shape === 'cylinder' ? 90 : (o.subtitle ? 76 : 64)))));
-        var finish = o.finish || (o.solid ? 'gradient' : 'soft');
+        var finish = safeEnum(o.finish || (o.solid ? 'gradient' : 'soft'), VALID_FINISHES, 'soft');
+        var defCol = (shape === 'central' ? 'obsidian' : (shape === 'group' ? 'slate' : 'gold'));
+        var rawW = Number(o.w), rawH = Number(o.h);
+        var rawStroke = Number(o.strokeW), rawOp = Number(o.opacity), rawFs = Number(o.fontSize);
         return {
-            id: o.id || newId('n'),
-            text: o.text !== undefined ? String(o.text) : 'Nuevo nodo',
-            subtitle: o.subtitle !== undefined ? String(o.subtitle) : '',
+            id: safeDiagramId(o.id, 'n'),
+            text: o.text !== undefined ? String(o.text).slice(0, 600) : 'Nuevo nodo',
+            subtitle: o.subtitle !== undefined ? String(o.subtitle).slice(0, 400) : '',
             shape: shape,
-            x: snap(o.x !== undefined ? o.x : 0),
-            y: snap(o.y !== undefined ? o.y : 0),
-            w: o.w || defW,
-            h: o.h || defH,
-            color: o.color || (shape === 'central' ? 'obsidian' : (shape === 'group' ? 'slate' : 'gold')),
-            customFill: o.customFill || '',
-            customStroke: o.customStroke || '',
+            x: snap(isFinite(Number(o.x)) ? Number(o.x) : 0),
+            y: snap(isFinite(Number(o.y)) ? Number(o.y) : 0),
+            w: (isFinite(rawW) && rawW >= 40 && rawW <= 2400) ? rawW : defW,
+            h: (isFinite(rawH) && rawH >= 32 && rawH <= 2400) ? rawH : defH,
+            color: safeEnum(o.color, VALID_PALETTE_IDS, defCol),
+            customFill: safeHexColor(o.customFill),
+            customStroke: safeHexColor(o.customStroke),
             finish: finish, // 'soft' | 'solid' | 'gradient' | 'outline'
-            borderStyle: o.borderStyle || (shape === 'group' ? 'dashed' : 'solid'), // 'solid' | 'dashed' | 'dotted'
-            strokeW: o.strokeW || (shape === 'central' ? 2.8 : 2.2),
+            borderStyle: safeEnum(o.borderStyle, VALID_BORDERS, shape === 'group' ? 'dashed' : 'solid'),
+            strokeW: (isFinite(rawStroke) && rawStroke >= 0.5 && rawStroke <= 12) ? rawStroke : (shape === 'central' ? 2.8 : 2.2),
             shadow: o.shadow !== undefined ? !!o.shadow : (shape !== 'group'),
-            opacity: o.opacity !== undefined ? o.opacity : (shape === 'group' ? 0.55 : 1),
-            fontFamily: o.fontFamily || 'sans',
-            fontSize: o.fontSize || (shape === 'central' ? 17 : 14),
+            opacity: (isFinite(rawOp) && rawOp >= 0.1 && rawOp <= 1) ? rawOp : (shape === 'group' ? 0.55 : 1),
+            fontFamily: safeEnum(o.fontFamily, VALID_FONTS, 'sans'),
+            fontSize: (isFinite(rawFs) && rawFs >= 8 && rawFs <= 48) ? rawFs : (shape === 'central' ? 17 : 14),
             bold: o.bold !== undefined ? !!o.bold : (shape === 'central' || shape === 'pill' || shape === 'group'),
             italic: !!o.italic,
-            align: o.align || 'center',
-            badge: o.badge || '',
+            align: safeEnum(o.align, VALID_ALIGNS, 'center'),
+            badge: safeEnum(o.badge, VALID_BADGE_IDS, ''),
             locked: !!o.locked
         };
     }
 
     function normalizeEdge(o) {
+        o = (o && typeof o === 'object') ? o : {};
+        var rawStroke = Number(o.strokeW);
         return {
-            id: o.id || newId('e'),
-            from: o.from,
-            to: o.to,
-            label: o.label || '',
-            style: o.style || 'curve',      // 'curve' | 'ortho' | 'straight' | 'step'
-            lineStyle: o.lineStyle || (o.dashed ? 'dashed' : 'solid'), // 'solid' | 'dashed' | 'dotted'
-            strokeW: o.strokeW || 2.5,
-            color: o.color || '',           // '' = automático del tema
-            arrow: o.arrow || 'end'         // 'end' | 'both' | 'dot' | 'none'
+            id: safeDiagramId(o.id, 'e'),
+            from: safeDiagramId(o.from, 'n'),
+            to: safeDiagramId(o.to, 'n'),
+            label: o.label ? String(o.label).slice(0, 160) : '',
+            style: safeEnum(o.style, VALID_EDGE_STYLES, 'curve'),
+            lineStyle: safeEnum(o.lineStyle || (o.dashed ? 'dashed' : 'solid'), VALID_BORDERS, 'solid'),
+            strokeW: (isFinite(rawStroke) && rawStroke >= 1 && rawStroke <= 10) ? rawStroke : 2.5,
+            color: safeHexColor(o.color),   // '' = automático del tema
+            arrow: safeEnum(o.arrow, VALID_ARROWS, 'end')
         };
     }
 
@@ -2200,10 +2231,11 @@
             });
 
             if (inspectorTab === 'style') {
+                var safePickerCol = safeHexColor(n.customFill) || getPal(n.color).solid;
                 var palHtml = PALETTE.map(function (p) {
                     return '<button type="button" class="dg-swatch ' + (!n.customFill && n.color === p.id ? 'active' : '') + '" data-act="color" data-val="' + p.id + '" style="background:' + p.solid + ';border-color:' + p.stroke + ';" title="' + p.name + '"></button>';
                 }).join('') +
-                '<label class="dg-swatch dg-color-picker" title="Color libre RGB"><input type="color" id="dgCustomFillInp" value="' + (n.customFill || getPal(n.color).solid) + '"/>+</label>';
+                '<label class="dg-swatch dg-color-picker" title="Color libre RGB"><input type="color" id="dgCustomFillInp" value="' + safePickerCol + '"/>+</label>';
 
                 var shpHtml = SHAPES.map(function (s) {
                     return '<button type="button" class="dg-chip ' + (n.shape === s.id ? 'active' : '') + '" data-act="shape" data-val="' + s.id + '">' + s.label + '</button>';
@@ -2686,13 +2718,14 @@
         var customMarkers = '';
         var seenCols = {};
         edges.forEach(function (ed) {
-            if (!ed.color) return;
-            var safe = String(ed.color).replace(/[^a-zA-Z0-9]/g, '');
+            var validCol = safeHexColor(ed.color);
+            if (!validCol) return;
+            var safe = validCol.replace(/[^a-zA-Z0-9]/g, '');
             if (!safe || seenCols[safe]) return;
             seenCols[safe] = true;
             customMarkers +=
-                '<marker id="dgArrowEnd_' + safe + '" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto"><path d="M 1 1 L 11 6 L 1 11 z" fill="' + ed.color + '"/></marker>' +
-                '<marker id="dgArrowStart_' + safe + '" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="8" markerHeight="8" orient="auto"><path d="M 11 1 L 1 6 L 11 11 z" fill="' + ed.color + '"/></marker>';
+                '<marker id="dgArrowEnd_' + safe + '" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto"><path d="M 1 1 L 11 6 L 1 11 z" fill="' + validCol + '"/></marker>' +
+                '<marker id="dgArrowStart_' + safe + '" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="8" markerHeight="8" orient="auto"><path d="M 11 1 L 1 6 L 11 11 z" fill="' + validCol + '"/></marker>';
         });
 
         var svgStr =

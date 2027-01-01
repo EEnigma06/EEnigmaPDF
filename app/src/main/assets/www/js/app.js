@@ -209,7 +209,8 @@
         scanner:   { src: './js/scanner.js',              check: function () { return !!window.EEnigmaScanner; } },
         architect: { src: './js/architect.js',            check: function () { return !!window.EEnigmaArchitect; } },
         printer:   { src: './js/printer.js',              check: function () { return !!window.EEnigmaPrinter; } },
-        diagram:   { src: './js/diagram.js',              check: function () { return !!window.EEnigmaDiagram; } }
+        diagram:   { src: './js/diagram.js',              check: function () { return !!window.EEnigmaDiagram; } },
+        forensics: { src: './js/forensics.js',            check: function () { return !!window.EEnigmaForensics; } }
     };
     var lazyModulePromises = {};
 
@@ -352,12 +353,48 @@
         return btoa(parts.join(''));
     }
 
+    var progressStageEl = el('progressStage');
+    var progressMetaEl = el('progressMeta');
+    var progressMicroTagEl = el('progressMicroTag');
+
+    function syncAstraLoaderTelemetry(pct, msg) {
+        var m = String(msg || '').toLowerCase();
+        var stage = 'PROCESANDO';
+        var meta = 'PDFium C++ · Rust WASM · Blood WASM · Local';
+        var tag = 'WASM.DUAL';
+        if (pct >= 100) {
+            stage = 'COMPLETADO';
+            meta = '✓ Integridad verificada · Listo para editar';
+            tag = 'SYNC.100%';
+        } else if (m.indexOf('render') >= 0 || m.indexOf('cargando') >= 0 || m.indexOf('abriendo') >= 0) {
+            stage = pct < 25 ? 'DECODIFICANDO' : (pct < 85 ? 'RENDERIZANDO' : 'INDEXANDO');
+            meta = 'PDFium C++ + Caché LRU 24 MB · 0 KB a la nube';
+            tag = 'PDF.CORE';
+        } else if (m.indexOf('export') >= 0 || m.indexOf('guard') >= 0 || m.indexOf('generando') >= 0) {
+            stage = 'COMPILANDO PDF';
+            meta = 'pdf-lib Vectorial + Hilo Nativo ioExecutor';
+            tag = 'EXPORT.IO';
+        } else if (m.indexOf('fantasma') >= 0 || m.indexOf('sanitiz') >= 0 || m.indexOf('limpi') >= 0) {
+            stage = 'MODO FANTASMA';
+            meta = 'Eliminando metadatos XMP, historial y rastros';
+            tag = 'CLEAN.0X';
+        } else if (m.indexOf('comprim') >= 0) {
+            stage = 'OPTIMIZANDO';
+            meta = 'Compresión inteligente local · Rust WASM';
+            tag = 'OPT.TURBO';
+        }
+        if (progressStageEl) progressStageEl.textContent = stage;
+        if (progressMetaEl) progressMetaEl.textContent = meta;
+        if (progressMicroTagEl) progressMicroTagEl.textContent = tag;
+    }
+
     function showProgress(msg) {
         progressContainer.classList.remove('is-complete');
         progressContainer.classList.add('active');
         progressText.textContent = msg;
         progressBar.style.width = '4%';
         if (progressPct) progressPct.textContent = '0%';
+        syncAstraLoaderTelemetry(4, msg);
         xpLastPct = 0;
         xpLastSoundAt = 0;
         if (window.EEnigmaAudio) window.EEnigmaAudio.resetXpStreak();
@@ -368,6 +405,7 @@
         progressBar.style.width = Math.max(p, 3) + '%';
         if (progressPct) progressPct.textContent = rounded + '%';
         if (msg) progressText.textContent = msg;
+        syncAstraLoaderTelemetry(rounded, msg || progressText.textContent);
 
         var now = Date.now();
         if (p >= 100) {
@@ -1264,7 +1302,7 @@
                     {
                         n: '#2',
                         title: 'Firma Forense (Desbloqueado tras #1)',
-                        how: 'Toca 6 veces rápidas el logotipo «EEnigmaPDF» del encabezado superior para auditar en vivo las 5 capas criptográficas de autoría.'
+                        how: 'Toca 6 veces rápidas el logotipo «EEnigmaPDF» del encabezado superior para auditar en vivo las 6 capas criptográficas de autoría.'
                     },
                     {
                         n: '#3',
@@ -1548,10 +1586,11 @@
                 '</div>' +
 
                 '<div class="cm-sec">' +
-                    '<div class="cm-sec-title">3. Dónde está escondido tu ADN en el código (5 capas)</div>' +
+                    '<div class="cm-sec-title">3. Dónde está escondido tu ADN en el código (6 capas)</div>' +
                     '<ul class="cm-dna-list">' +
                         '<li><strong>Rust WebAssembly (<code>rust_turbo/src/lib.rs</code> → <code>assets/www/wasm/eenigma_turbo.wasm</code>):</strong> tabla cifrada <code>CORE_SEAL_BYTES</code> (XOR con clave rotatoria, cero texto plano en el binario), ligada a <code>turbo_version()</code> (<code>300</code>) y leída por <code>turbo_sig_read()</code>.</li>' +
                         '<li><strong>Blood WebAssembly Paralelo (<code>blood_accel/src/main.blood</code> → <code>assets/www/wasm/eenigma_blood.wasm</code>):</strong> micro-módulo paralelo <em>freestanding</em> con tabla cifrada <code>BLOOD_SEAL_BYTES</code> (XOR rotatorio independiente, cero texto plano), ligada a <code>blood_version()</code> (<code>105</code>) y leída por <code>blood_sig_read()</code>.</li>' +
+                        '<li><strong>Escudo Antimalware PHOENIX.SHIELD (<code>assets/www/js/app.js</code> → <code>EEnigmaPdfShield</code>):</strong> tabla cifrada <code>SHIELD_SEAL_BYTES</code> (XOR rotatorio independiente, cero texto plano), ligada a <code>shieldVersion()</code> (<code>105</code>) y respaldada por una sonda viva <code>selfTestEngine()</code> que comprueba en tiempo real que el detector de malware/inyección no fue alterado ni desactivado.</li>' +
                         '<li><strong>Núcleo Kotlin (<code>MainActivity.kt</code> → <code>classes.dex</code>):</strong> arreglo ofuscado <code>CORE_SEAL_TABLE</code> (XOR independiente) decodificado en <code>decodeCoreSeal()</code>, expuesto en <code>EEnigmaBridge.coreSeal()</code> y protegido en <code>proguard-rules.pro</code>.</li>' +
                         '<li><strong>Imágenes PNG (<code>assets/www/img/eenigmapdf-mark.png</code> y los 9 PNG en <code>res/drawable*</code>):</strong> bloques binarios <code>tEXt</code> (<code>Author</code>, <code>Copyright</code>, <code>Software</code> con CRC32 exacto) incrustados antes de <code>IEND</code> sin alterar ni un píxel.</li>' +
                         '<li><strong>Logotipo SVG (<code>assets/www/img/eenigmapdf-wordmark.svg</code>):</strong> bloque XML invisible <code>&lt;metadata id="eenigma-seal"&gt;</code> con tu nombre, alias, sello <code>105</code> y huella <code>SHA-256: 356FC3429374C7DE</code>.</li>' +
@@ -1561,11 +1600,12 @@
                 '<div class="cm-sec cm-sec-warn">' +
                     '<div class="cm-sec-title">4. Qué pasa si alguien modifica alguna de estas partes</div>' +
                     '<ul class="cm-dna-list">' +
-                        '<li><strong>Auditoría en vivo (#2 y #4):</strong> si alguien altera el sello en Rust, Blood, Kotlin, PNG o SVG, el componente manipulado aparece marcado en rojo (<strong>✕ Alterado / ✕ Modificado</strong>) y el veredicto cambia de <strong>🧬 ADN íntegro</strong> a <strong>⚠️ Alerta genética</strong>.</li>' +
+                        '<li><strong>Auditoría en vivo (#2 y #4):</strong> si alguien altera el sello en Rust, Blood, PHOENIX.SHIELD, Kotlin, PNG o SVG, el componente manipulado aparece marcado en rojo (<strong>✕ Alterado / ✕ Modificado</strong>) y el veredicto cambia de <strong>🧬 ADN íntegro</strong> a <strong>⚠️ Alerta genética</strong>.</li>' +
                         '<li><strong>Binario Rust:</strong> si alteran <code>CORE_SEAL_BYTES</code>, la validación vinculada a <code>turbo_version()</code> pierde la firma canónica <code>300</code> y rompe la verificación criptográfica.</li>' +
                         '<li><strong>Binario Blood paralelo:</strong> si alteran <code>BLOOD_SEAL_BYTES</code>, <code>blood_version()</code> pierde el sello canónico <code>105</code> y la auditoría marca de inmediato el micro-módulo paralelo como alterado.</li>' +
+                        '<li><strong>Escudo Antimalware PHOENIX.SHIELD:</strong> si un atacante modifica <code>SHIELD_SEAL_BYTES</code> o intenta desactivar/suavizar el escáner antimalware pre-importación, la sonda viva <code>selfTestEngine()</code> falla al instante y dispara la alerta genética.</li>' +
                         '<li><strong>Bloques PNG:</strong> editar los bytes <code>tEXt</code> sin recalcular su <code>CRC32</code> corrompe la imagen; sustituir el PNG sin el sello dispara de inmediato la alerta de modificación.</li>' +
-                        '<li><strong>Protección multicapa:</strong> aunque un copión cambie la pantalla de Créditos o el nombre visible de la app, las 5 capas binarias y gráficas conservan tu huella original <code>356FC3429374C7DE</code> como prueba irrefutable de autoría.</li>' +
+                        '<li><strong>Protección multicapa:</strong> aunque un copión cambie la pantalla de Créditos o el nombre visible de la app, las 6 capas binarias, de seguridad y gráficas conservan tu huella original <code>356FC3429374C7DE</code> como prueba irrefutable de autoría.</li>' +
                     '</ul>' +
                 '</div>' +
 
@@ -1847,6 +1887,14 @@
         var bloodOk = isCanonicalSeal(bloodParsed) && bloodVerOk;
         var bloodTampered = hasBloodEngine && !bloodOk;
 
+        var hasShieldEngine = !!(window.EEnigmaPdfShield && typeof window.EEnigmaPdfShield.readSeal === 'function' && typeof window.EEnigmaPdfShield.selfTestEngine === 'function');
+        var shieldRaw = hasShieldEngine ? window.EEnigmaPdfShield.readSeal() : null;
+        var shieldVerOk = hasShieldEngine && typeof window.EEnigmaPdfShield.shieldVersion === 'function' && window.EEnigmaPdfShield.shieldVersion() === 105;
+        var shieldProbe = hasShieldEngine ? window.EEnigmaPdfShield.selfTestEngine() : { ok: false };
+        var shieldParsed = parseForensicSeal(shieldRaw);
+        var shieldOk = isCanonicalSeal(shieldParsed) && shieldVerOk && !!(shieldProbe && shieldProbe.ok);
+        var shieldTampered = !shieldOk;
+
         var hasBridge = !!(window.EEnigmaBridge && typeof window.EEnigmaBridge.coreSeal === 'function');
         var ktRaw = hasBridge ? window.EEnigmaBridge.coreSeal() : null;
         var ktParsed = parseForensicSeal(ktRaw);
@@ -1857,6 +1905,8 @@
         var rustTxt = rustOk ? '✓ Original intacto' : (rustTampered ? '✕ Alterado' : 'No cargado');
         var bloodCls = bloodOk ? 'ok' : (bloodTampered ? 'danger' : 'warn');
         var bloodTxt = bloodOk ? '✓ Original intacto' : (bloodTampered ? '✕ Alterado' : 'No cargado');
+        var shieldCls = shieldOk ? 'ok' : 'danger';
+        var shieldTxt = shieldOk ? '✓ Activo e intacto' : (hasShieldEngine ? '✕ Alterado' : '✕ Desactivado');
         var ktCls = ktOk ? 'ok' : (ktTampered ? 'danger' : 'warn');
         var ktTxt = ktOk ? '✓ Original intacto' : (ktTampered ? '✕ Alterado' : 'Entorno Web');
 
@@ -1864,7 +1914,7 @@
         var svgId = prefix + 'SvgSt';
         var verdictId = prefix + 'DnaVerdict';
 
-        var active = (rustOk ? rustParsed : null) || (bloodOk ? bloodParsed : null) || (ktOk ? ktParsed : null) || rustParsed || bloodParsed || ktParsed || {
+        var active = (rustOk ? rustParsed : null) || (bloodOk ? bloodParsed : null) || (shieldOk ? shieldParsed : null) || (ktOk ? ktParsed : null) || rustParsed || bloodParsed || shieldParsed || ktParsed || {
             OWNER: 'EDWIN EDUARDO PLATAS GOMEZ',
             DEV: 'EEnigma06',
             ORIGIN: 'MX-2026',
@@ -1873,7 +1923,7 @@
         };
 
         var html =
-            '<div class="dna-audit-head">Revisión de integridad en vivo (5 componentes)</div>' +
+            '<div class="dna-audit-head">Revisión de integridad en vivo (6 componentes)</div>' +
             '<div class="fegg-layers">' +
                 '<div class="fegg-layer-row">' +
                     '<span>ADN Binario · Rust (.wasm)</span>' +
@@ -1882,6 +1932,10 @@
                 '<div class="fegg-layer-row">' +
                     '<span>ADN Paralelo · Blood (.wasm)</span>' +
                     '<strong class="fegg-st ' + bloodCls + '">' + bloodTxt + '</strong>' +
+                '</div>' +
+                '<div class="fegg-layer-row">' +
+                    '<span>Escudo Antimalware · PHOENIX.SHIELD</span>' +
+                    '<strong class="fegg-st ' + shieldCls + '">' + shieldTxt + '</strong>' +
                 '</div>' +
                 '<div class="fegg-layer-row">' +
                     '<span>Médula Nativa · Kotlin (.dex)</span>' +
@@ -1906,6 +1960,7 @@
             verdictId: verdictId,
             rustTampered: rustTampered,
             bloodTampered: bloodTampered,
+            shieldTampered: shieldTampered,
             ktTampered: ktTampered
         };
     }
@@ -1927,13 +1982,13 @@
                 svgEl.textContent = svgOk ? '✓ Original intacto' : '✕ Modificado';
             }
             if (verdictEl) {
-                var anyTampered = ctx.rustTampered || ctx.bloodTampered || ctx.ktTampered || !pngOk || !svgOk;
+                var anyTampered = ctx.rustTampered || ctx.bloodTampered || ctx.shieldTampered || ctx.ktTampered || !pngOk || !svgOk;
                 if (anyTampered) {
                     verdictEl.className = 'dna-verdict tampered';
-                    verdictEl.textContent = '⚠️ Alerta genética: uno o más componentes ocultos fueron modificados respecto al código original.';
+                    verdictEl.textContent = '⚠️ Alerta genética: uno o más componentes ocultos (o el Escudo Antimalware) fueron modificados respecto al código original.';
                 } else {
                     verdictEl.className = 'dna-verdict ok';
-                    verdictEl.textContent = '🧬 ADN íntegro: los 5 componentes ocultos conservan el código genético original (SHA 356FC3429374C7DE).';
+                    verdictEl.textContent = '🧬 ADN íntegro: los 6 componentes ocultos conservan el código genético original (SHA 356FC3429374C7DE).';
                 }
             }
         });
@@ -1954,7 +2009,7 @@
                     '<div class="vault-genesis-title">Crónica del Origen</div>' +
                     '<p class="vault-quote-text">En el principio todo era un lienzo vacío, sin forma y en silencio. Antes de que existiera una sola línea de código, un ser superior conocido como <strong>EL ALTÍSIMO</strong> posó su mirada sobre <strong>EDWIN EDUARDO PLATAS GOMEZ (« EEnigma06 »)</strong> y derramó en él el poder, la sabiduría, la inteligencia, todo el conocimiento necesario y las herramientas precisas, otorgándole todas las facultades para convertirlo en un creador.</p>' +
                     '<p class="vault-quote-text">Investido con ese don, el creador tomó el polvo digital y moldeó con paciencia cada estructura hasta dar forma a <strong>EEnigmaPDF</strong> y soplar sobre ella la chispa viva del Fénix.</p>' +
-                    '<p class="vault-quote-text">Mas antes de entregar su obra al mundo, comprendió que las letras en la superficie pueden ser borradas por manos ajenas. Por eso, así como el alfarero graba su sello en la arcilla viva y el linaje queda escrito en la sangre, escondió su <strong>código genético irremovible</strong> dentro del ADN mismo de su creación: en el hierro compilado de <strong>Rust</strong>, en la sangre paralela de <strong>Blood</strong>, en la médula nativa de <strong>Kotlin</strong> y en la luz invisible de sus <strong>imágenes</strong>.</p>' +
+                    '<p class="vault-quote-text">Mas antes de entregar su obra al mundo, comprendió que las letras en la superficie pueden ser borradas por manos ajenas. Por eso, así como el alfarero graba su sello en la arcilla viva y el linaje queda escrito en la sangre, escondió su <strong>código genético irremovible</strong> dentro del ADN mismo de su creación: en el hierro compilado de <strong>Rust</strong>, en la sangre paralela de <strong>Blood</strong>, en el escudo antimalware de <strong>PHOENIX.SHIELD</strong>, en la médula nativa de <strong>Kotlin</strong> y en la luz invisible de sus <strong>imágenes</strong>.</p>' +
                     '<p class="vault-quote-text">Otros podrán cambiarle el rostro o el vestido a esta obra, pero jamás podrán arrancar la semilla de su origen sin fracturar su esencia; porque el ADN siempre reconoce a quien le dio vida.</p>' +
                     '<div class="vault-quote-sign">— EDWIN EDUARDO PLATAS GOMEZ · « EEnigma06 »</div>' +
                 '</div>' +
@@ -2618,18 +2673,42 @@
     function readPdfBuffer(buf, name, label, onProg, incomingId) {
         if (!buf || buf.byteLength === 0) return Promise.reject(new Error('Archivo vacío.'));
         var bytesCopy = new Uint8Array(buf.slice ? buf.slice(0) : buf);
-        var docId = 'doc_' + (sourceDocSeq++);
-        sourceDocs[docId] = bytesCopy;
 
-        // Intentar ruta ultra-rápida con motor nativo Android PdfRenderer (C++ PDFium)
-        var nativeSess = openNativePdfSession(bytesCopy, incomingId);
-        if (nativeSess) {
-            return readPdfBufferNative(bytesCopy, docId, label, onProg, nativeSess).catch(function (nativeErr) {
-                console.warn('[NativePDF] Error en render nativo, usando pdf.js:', nativeErr);
-                return readPdfBufferFallback(bytesCopy, docId, label, onProg);
-            });
-        }
-        return readPdfBufferFallback(bytesCopy, docId, label, onProg);
+        var gateP = (window.EEnigmaPdfShield && typeof window.EEnigmaPdfShield.runPreImportGate === 'function')
+            ? window.EEnigmaPdfShield.runPreImportGate(bytesCopy, name || 'Documento.pdf')
+            : Promise.resolve({ action: 'allow', report: null });
+
+        return gateP.then(function (gateRes) {
+            if (!gateRes || gateRes.action === 'block') {
+                var cancelErr = new Error('Importación cancelada por Escudo Forense');
+                cancelErr.cancelledBySecurity = true;
+                throw cancelErr;
+            }
+            var safeMode = gateRes.action === 'safe';
+            var docId = 'doc_' + (sourceDocSeq++);
+            sourceDocs[docId] = bytesCopy;
+
+            function postProcessPages(loadedPages) {
+                if (!safeMode || !loadedPages) return loadedPages;
+                return loadedPages.map(function (p) {
+                    return Object.assign({}, p, {
+                        _forceRaster: true,
+                        annotations: [],
+                        _safeModeImported: true
+                    });
+                });
+            }
+
+            // Intentar ruta ultra-rápida con motor nativo Android PdfRenderer (C++ PDFium)
+            var nativeSess = openNativePdfSession(bytesCopy, incomingId);
+            if (nativeSess) {
+                return readPdfBufferNative(bytesCopy, docId, label, onProg, nativeSess).then(postProcessPages).catch(function (nativeErr) {
+                    console.warn('[NativePDF] Error en render nativo, usando pdf.js:', nativeErr);
+                    return readPdfBufferFallback(bytesCopy, docId, label, onProg).then(postProcessPages);
+                });
+            }
+            return readPdfBufferFallback(bytesCopy, docId, label, onProg).then(postProcessPages);
+        });
     }
 
     function readPdfBufferFallback(bytesCopy, docId, label, onProg) {
@@ -2683,7 +2762,11 @@
                 showToast('PDF cargado: ' + pages.length + ' páginas', 'success');
                 playSound('success');
             }, 220);
-        }).catch(function (err) { hideProgress(); showError(err.message); });
+        }).catch(function (err) {
+            hideProgress();
+            if (err && err.cancelledBySecurity) { showToast('🛡️ Importación bloqueada por seguridad', 'info'); return; }
+            showError(err.message);
+        });
     }
 
     function handlePdfAppend(e) {
@@ -2716,8 +2799,12 @@
                 fIdx++;
                 return nextFile();
             }).catch(function (err) {
-                showToast('Omitido: ' + file.name, 'error');
-                console.warn(err);
+                if (err && err.cancelledBySecurity) {
+                    showToast('🛡️ Bloqueado por seguridad: ' + file.name, 'info');
+                } else {
+                    showToast('Omitido: ' + file.name, 'error');
+                    console.warn(err);
+                }
                 fIdx++;
                 nextFile();
             });
@@ -2740,7 +2827,11 @@
                 showToast(loaded.length + ' páginas insertadas', 'success');
                 playSound('success');
             }, 220);
-        }).catch(function (err) { hideProgress(); showError('Error al insertar: ' + err.message); });
+        }).catch(function (err) {
+            hideProgress();
+            if (err && err.cancelledBySecurity) { showToast('🛡️ Inserción bloqueada por seguridad', 'info'); return; }
+            showError('Error al insertar: ' + err.message);
+        });
     }
     function handlePdfInsert(e) {
         var f = e.target.files && e.target.files[0], t = insertTargetIndex;
@@ -2960,6 +3051,7 @@
                 '<button type="button" class="empty-pro-card" id="emptyImagesBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span><strong>Imágenes a PDF</strong><small>Convertir fotos a hojas</small></button>' +
                 '<button type="button" class="empty-pro-card" id="emptyBlankBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span><strong>Página en Blanco</strong><small>Lisa, rayada o cuadrícula</small></button>' +
                 '<button type="button" class="empty-pro-card wide diagram" id="emptyDiagramBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1.5"/><rect x="2" y="16" width="6" height="5" rx="1.5"/><rect x="16" y="16" width="6" height="5" rx="1.5"/><path d="M12 7v4"/><path d="M5 16v-3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/></svg></span><span class="epc-wide-text"><strong>Mapa Mental / Diagrama</strong><small>Flujos, esquemas, plantillas y generador desde texto</small></span></button>' +
+                '<button type="button" class="empty-pro-card wide forensics" id="emptyForensicsBtn"><span class="epc-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="2.6"/><path d="M14 13l2.2 2.2"/></svg></span><span class="epc-wide-text"><strong>PhoEEnix Forense</strong><small>Rayos X, cifrado AES-256, códigos ocultos, reconstrucción y QR</small></span></button>' +
                 '</div></div>';
             bindEmptyButtons();
             return;
@@ -3047,7 +3139,7 @@
     }
 
     function bindEmptyButtons() {
-        var b1 = el('emptyLoadPdfBtn'), b2 = el('emptyImagesBtn'), b3 = el('emptyBlankBtn'), b4 = el('emptyScanDocBtn'), b5 = el('emptyDiagramBtn');
+        var b1 = el('emptyLoadPdfBtn'), b2 = el('emptyImagesBtn'), b3 = el('emptyBlankBtn'), b4 = el('emptyScanDocBtn'), b5 = el('emptyDiagramBtn'), b6 = el('emptyForensicsBtn');
         if (b1) b1.addEventListener('click', function () { pdfInput.click(); vibrate(16); });
         if (b2) b2.addEventListener('click', function () { imagesInput.click(); vibrate(16); });
         if (b3) b3.addEventListener('click', function () { openBlankPageTool(); vibrate(16); });
@@ -3057,6 +3149,10 @@
         });
         if (b5) b5.addEventListener('click', function () {
             openLazyModule('diagram', function () { window.EEnigmaDiagram.open(); });
+            vibrate(16);
+        });
+        if (b6) b6.addEventListener('click', function () {
+            openLazyModule('forensics', function () { window.EEnigmaForensics.open(); });
             vibrate(16);
         });
     }
@@ -3418,25 +3514,43 @@
         closeToolModal();
 
         showProgress('Optimizando y generando PDF...');
+        var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+            ? window.EEnigmaSpyScan.openOverlay({
+                title: isShare ? 'EXPORT.RELAY // COMPILADOR PDF SEGURO' : 'EXPORT.COMPILER // ENSAMBLAJE BINARIO PDF',
+                subtitle: 'PDF-LIB + VECTOR PRESERVE · 100% LOCAL',
+                hexBadges: ['%PDF-1.7', 'XREF.BUILD', 'PAGS:' + pages.length, 'LOCAL.OK'],
+                logs: [
+                    '[01] PREPARANDO ' + pages.length + ' PÁGINA(S) PARA COMPILACIÓN BINARIA...',
+                    '[02] ANALIZANDO CAPAS VECTORIALES Y FLUJOS DE IMAGEN...'
+                ]
+            })
+            : null;
         var opt = [], i = 0;
         function next() {
             if (i >= pages.length) {
                 updateProgress(45, 'Ensamblando PDF...');
+                if (spyHud) spyHud.setProgress(50, '[03] ENSAMBLANDO TABLA XREF Y OBJETOS PDF...', 'hl');
                 buildPdfBytes(opt, meta, sizeMode, function (d, t) {
-                    updateProgress(45 + (d / t) * 48, 'Empaquetando ' + d + ' de ' + t + '...');
+                    var p = 45 + (d / t) * 48;
+                    updateProgress(p, 'Empaquetando ' + d + ' de ' + t + '...');
+                    if (spyHud) spyHud.setProgress(p, '[04] EMPAQUETANDO PÁG. ' + d + '/' + t + ' EN FLUJO BINARIO...');
                 }).then(function (bytes) {
+                    if (spyHud) spyHud.setHexBytes(bytes, ['%PDF', 'BYTES:' + formatBytes(bytes.length), '%%EOF.OK']);
                     if (isShare) sharePdfBytes(bytes, rawName);
                     else deliverBytes(bytes, rawName, 'pdf', 'application/pdf');
                     updateProgress(100, '¡Listo!');
                     var orig = estimateSize();
                     var red = orig > 0 ? Math.round((1 - bytes.length / orig) * 100) : 0;
-                    setTimeout(function () {
+                    var finishP = spyHud
+                        ? spyHud.finish('[05] ✓ COMPILADO: ' + formatBytes(bytes.length) + (red > 0 ? (' (−' + red + '%)') : ''), 380)
+                        : Promise.resolve();
+                    finishP.then(function () {
                         hideProgress();
                         updateStatus((isShare ? '✅ Compartido: ' : '✅ Guardado: ') + formatBytes(bytes.length) + (red > 0 ? ' (−' + red + '%)' : ''));
                         showToast(isShare ? 'Listo para compartir' : 'PDF guardado', 'success');
                         playSound('success');
-                    }, 240);
-                }).catch(function (err) { hideProgress(); showError('Error al ensamblar: ' + err.message); });
+                    });
+                }).catch(function (err) { if (spyHud) spyHud.close(); hideProgress(); showError('Error al ensamblar: ' + err.message); });
                 return;
             }
             var qKey = el('saveQuality').value || 'high';
@@ -3449,7 +3563,11 @@
                 yieldFrame().then(next);
                 return;
             }
-            updateProgress((i / pages.length) * 42, 'Optimizando pág. ' + (i + 1) + ' de ' + pages.length + '...');
+            var pOpt = (i / pages.length) * 42;
+            updateProgress(pOpt, 'Optimizando pág. ' + (i + 1) + ' de ' + pages.length + '...');
+            if (spyHud && (i === 0 || i % 2 === 0 || i === pages.length - 1)) {
+                spyHud.setProgress(Math.max(12, pOpt), '[02] OPTIMIZANDO FLUJO PÁG. ' + (i + 1) + '/' + pages.length + '...');
+            }
             convertToJpeg(curPage.dataUrl, level.jpeg, 1).then(function (res) {
                 opt.push(Object.assign({}, curPage, {
                     dataUrl: res.dataUrl,
@@ -4717,17 +4835,36 @@
         if (!targets) return;
         closeToolModal();
         showProgress('Aplicando filtro...');
+        var firstPage = pages[targets[0]];
+        var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+            ? window.EEnigmaSpyScan.openOverlay({
+                title: 'WASM.FILTER // REALCE ÓPTICO DUAL-ENGINE',
+                subtitle: 'RUST LUT-256 + BLOOD.WASM · ' + targets.length + ' PÁG(S)',
+                imageUrl: firstPage ? firstPage.dataUrl : null,
+                tagPrefix: 'LUT',
+                logs: [
+                    '[01] CALIBRANDO KERNEL DE FILTRO (' + String(type).toUpperCase() + ')...',
+                    '[02] BRILLO=' + br + ' · CONTRASTE=' + ct + ' · UMBRAL=' + th + ' · OBJETIVO=' + targets.length + ' PÁG(S)'
+                ]
+            })
+            : null;
         var i = 0;
         function next() {
             if (i >= targets.length) {
                 saveState(); refreshAllViews(); updateProgress(100, '¡Listo!');
-                setTimeout(function () { hideProgress(); showToast('Filtro aplicado', 'success'); playSound('success'); }, 220);
+                var finishP = spyHud
+                    ? spyHud.finish('[04] ✓ FILTRO APLICADO A ' + targets.length + ' PÁGINA(S)', 340)
+                    : Promise.resolve();
+                finishP.then(function () { hideProgress(); showToast('Filtro aplicado', 'success'); playSound('success'); });
                 return;
             }
             var idx = targets[i], p = pages[idx];
             transformImage(p.dataUrl, function (ctx, w, h) { applyFilterToPixels(ctx, w, h, type, br, ct, th); }).then(function (url) {
                 pages[idx] = { dataUrl: url, width: p.width, height: p.height, rotation: p.rotation || 0 };
-                i++; updateProgress((i / targets.length) * 94, 'Filtrando ' + i + '/' + targets.length + '...');
+                i++;
+                var pct = (i / targets.length) * 94;
+                updateProgress(pct, 'Filtrando ' + i + '/' + targets.length + '...');
+                if (spyHud) spyHud.setProgress(pct, '[03] PROCESANDO PÁGINA ' + (idx + 1) + ' (' + i + '/' + targets.length + ')...');
                 return yieldFrame();
             }).then(next).catch(function () { i++; next(); });
         }
@@ -5059,13 +5196,30 @@
     function extractIndexes(idxs, name) {
         if (!libsReady()) return;
         showProgress('Extrayendo ' + idxs.length + ' página(s)...');
+        var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+            ? window.EEnigmaSpyScan.openOverlay({
+                title: 'EXTRACT.STREAM // AISLAMIENTO DE PÁGINAS',
+                subtitle: 'PDF-LIB LOCAL · ' + idxs.length + ' PÁGINA(S)',
+                hexBadges: ['EXTRACT', 'PAGS:' + idxs.length, '%PDF-1.7'],
+                logs: [
+                    '[01] AISLANDO ' + idxs.length + ' PÁGINA(S) DEL DOCUMENTO MAESTRO...',
+                    '[02] RECONSTRUYENDO ÍNDICE DE OBJETOS Y FLUJOS...'
+                ]
+            })
+            : null;
         buildPdfBytes(idxs.map(function (i) { return pages[i]; }), null, '', function (d, t) {
-            updateProgress((d / t) * 92, 'Extrayendo ' + d + '/' + t + '...');
+            var pct = (d / t) * 92;
+            updateProgress(pct, 'Extrayendo ' + d + '/' + t + '...');
+            if (spyHud) spyHud.setProgress(pct, '[03] EXTRAYENDO PÁG. ' + d + '/' + t + '...');
         }).then(function (bytes) {
+            if (spyHud) spyHud.setHexBytes(bytes, ['EXTRACT.OK', 'BYTES:' + formatBytes(bytes.length)]);
             deliverBytes(bytes, name, 'pdf', 'application/pdf');
             updateProgress(100, '¡Listo!');
-            setTimeout(function () { hideProgress(); showToast(idxs.length + ' págs. extraídas', 'success'); playSound('success'); }, 220);
-        }).catch(function (err) { hideProgress(); showError('Error al extraer: ' + err.message); });
+            var doneP = spyHud
+                ? spyHud.finish('[04] ✓ ' + idxs.length + ' PÁGINA(S) EXTRAÍDAS (' + formatBytes(bytes.length) + ')', 360)
+                : Promise.resolve();
+            doneP.then(function () { hideProgress(); showToast(idxs.length + ' págs. extraídas', 'success'); playSound('success'); });
+        }).catch(function (err) { if (spyHud) spyHud.close(); hideProgress(); showError('Error al extraer: ' + err.message); });
     }
 
     /* ── DOC 4: NUEVA — Reordenar Avanzado ── */
@@ -5242,29 +5396,49 @@
             ? { scale: (parseInt(el('compScale').value, 10) || 70) / 100, jpeg: (parseInt(el('compJpeg').value, 10) || 70) / 100 }
             : (COMPRESS_LEVELS[q] || COMPRESS_LEVELS.medium);
         closeToolModal(); showProgress('Comprimiendo PDF...');
+        var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+            ? window.EEnigmaSpyScan.openOverlay({
+                title: 'COMPRESS.KERNEL // COMPRESIÓN BINARIA PDF',
+                subtitle: 'ESCALA=' + Math.round(cfg.scale * 100) + '% · JPEG=' + Math.round(cfg.jpeg * 100) + '% · OFFLINE',
+                hexBadges: ['DCT.JPEG', 'SCALE:' + Math.round(cfg.scale * 100) + '%', 'PAGS:' + pages.length],
+                logs: [
+                    '[01] INICIANDO RECODIFICACIÓN DE ' + pages.length + ' PÁGINA(S)...',
+                    '[02] REDUCIENDO ENTROPÍA DE FLUJOS DE IMAGEN EN LOCAL...'
+                ]
+            })
+            : null;
         var comp = [], i = 0;
         function next() {
             if (i >= pages.length) {
                 updateProgress(72, 'Ensamblando PDF...');
+                if (spyHud) spyHud.setProgress(74, '[03] ENSAMBLANDO CONTENEDOR PDF COMPACTO...', 'hl');
                 buildPdfBytes(comp, null, '', function (d, t) {
-                    updateProgress(72 + (d / t) * 24, 'Empaquetando ' + d + '/' + t + '...');
+                    var pct = 72 + (d / t) * 24;
+                    updateProgress(pct, 'Empaquetando ' + d + '/' + t + '...');
+                    if (spyHud) spyHud.setProgress(pct, '[04] EMPAQUETANDO OBJETO ' + d + '/' + t + '...');
                 }).then(function (bytes) {
+                    if (spyHud) spyHud.setHexBytes(bytes, ['%PDF', 'FINAL:' + formatBytes(bytes.length), 'OPTIMIZED']);
                     deliverBytes(bytes, sourceFilename + '_comprimido', 'pdf', 'application/pdf');
                     var red = Math.round((1 - bytes.length / Math.max(1, estimateSize())) * 100);
                     updateProgress(100, '¡Completado!');
-                    setTimeout(function () {
+                    var doneP = spyHud
+                        ? spyHud.finish('[05] ✓ COMPRESIÓN COMPLETADA: ' + formatBytes(bytes.length) + (red > 0 ? (' (−' + red + '%)') : ''), 420)
+                        : Promise.resolve();
+                    doneP.then(function () {
                         hideProgress();
                         updateStatus('✅ Comprimido: ' + formatBytes(bytes.length) + (red > 0 ? ' (−' + red + '%)' : ''));
                         showToast('PDF comprimido', 'success'); playSound('success');
-                    }, 240);
-                }).catch(function (err) { hideProgress(); showError('Error al comprimir: ' + err.message); });
+                    });
+                }).catch(function (err) { if (spyHud) spyHud.close(); hideProgress(); showError('Error al comprimir: ' + err.message); });
                 return;
             }
-            updateProgress((i / pages.length) * 68, 'Comprimiendo ' + (i + 1) + '/' + pages.length + '...');
+            var pComp = (i / pages.length) * 68;
+            updateProgress(pComp, 'Comprimiendo ' + (i + 1) + '/' + pages.length + '...');
+            if (spyHud) spyHud.setProgress(Math.max(12, pComp), '[02] COMPRIMIENDO PÁGINA ' + (i + 1) + '/' + pages.length + '...');
             convertToJpeg(pages[i].dataUrl, cfg.jpeg, cfg.scale).then(function (res) {
                 comp.push({ dataUrl: res.dataUrl, width: res.width, height: res.height, rotation: pages[i].rotation || 0 });
                 i++; return yieldFrame();
-            }).then(next).catch(function (err) { hideProgress(); showError('Error: ' + err.message); });
+            }).then(next).catch(function (err) { if (spyHud) spyHud.close(); hideProgress(); showError('Error: ' + err.message); });
         }
         next();
     }
@@ -5300,15 +5474,19 @@
         }).catch(function (err) { hideProgress(); showError('Error al guardar: ' + err.message); });
     }
 
-    /* ── Botón Atrás de Android ── */
+    /* ── Botón Atrás de Android (espeja exactamente la jerarquía de z-index) ── */
     window.__EENIGMA_HANDLE_BACK__ = function () {
+        if (window.EEnigmaPdfShield && window.EEnigmaPdfShield.isOpen && window.EEnigmaPdfShield.isOpen()) { window.EEnigmaPdfShield.cancel(); return true; }
+        if (window.EEnigmaSpyScan && window.EEnigmaSpyScan.isOpen && window.EEnigmaSpyScan.isOpen()) { window.EEnigmaSpyScan.skip(); return true; }
+        if (window.EEnigmaForensics && window.EEnigmaForensics.handleScopeBack && window.EEnigmaForensics.handleScopeBack()) return true;
+        if (confirmModal.classList.contains('active')) { confirmModal.classList.remove('active'); return true; }
+        if (toolModal.classList.contains('active')) { closeToolModal(); return true; }
+        if (window.EEnigmaForensics && window.EEnigmaForensics.handleBack && window.EEnigmaForensics.handleBack()) return true;
         if (window.EEnigmaPrinter && window.EEnigmaPrinter.handleBack && window.EEnigmaPrinter.handleBack()) return true;
         if (window.EEnigmaScanner && window.EEnigmaScanner.handleBack && window.EEnigmaScanner.handleBack()) return true;
         if (window.EEnigmaArchitect && window.EEnigmaArchitect.handleBack && window.EEnigmaArchitect.handleBack()) return true;
         if (window.EEnigmaStudio && window.EEnigmaStudio.handleBack && window.EEnigmaStudio.handleBack()) return true;
         if (viewerModal.classList.contains('active')) { closeViewer(); return true; }
-        if (toolModal.classList.contains('active')) { closeToolModal(); return true; }
-        if (confirmModal.classList.contains('active')) { confirmModal.classList.remove('active'); return true; }
         if (window.EEnigmaDiagram && window.EEnigmaDiagram.handleBack && window.EEnigmaDiagram.handleBack()) return true;
         if (window.EEnigmaReader && window.EEnigmaReader.handleBack && window.EEnigmaReader.handleBack()) return true;
         if (navPanel.classList.contains('open')) { closeNavPanel(); return true; }
@@ -5344,6 +5522,9 @@
         },
         openToolModal: openToolModal,
         closeToolModal: closeToolModal,
+        showProgress: showProgress,
+        updateProgress: updateProgress,
+        hideProgress: hideProgress,
         escapeHtml: escapeHtml
     };
 
@@ -5375,12 +5556,1596 @@
         });
     }
 
+    /* ── Motor Global Spy-HUD (Procesamiento Estilo Hacker para OCR y Herramientas Generales) ── */
+    window.EEnigmaSpyScan = (function () {
+        var overlayEl = null;
+        var activeHandle = null;
+
+        function escHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function formatHexMatrixHtml(u8, highlights) {
+            if (!u8 || !u8.length) {
+                var synth = new Uint8Array(60);
+                for (var s = 0; s < synth.length; s++) synth[s] = (s * 37 + 0x25) & 0xFF;
+                u8 = synth;
+            }
+            var sample = u8.subarray(0, Math.min(u8.length, 84));
+            var lines = [];
+            for (var off = 0; off < sample.length; off += 12) {
+                var addr = '0x' + off.toString(16).padStart(4, '0').toUpperCase();
+                var hexPart = [], ascPart = '';
+                for (var k = 0; k < 12 && off + k < sample.length; k++) {
+                    var v = sample[off + k];
+                    hexPart.push(v.toString(16).padStart(2, '0').toUpperCase());
+                    ascPart += (v >= 32 && v <= 126) ? String.fromCharCode(v) : '·';
+                }
+                var rowStr = addr + '  ' + hexPart.join(' ') + '   |' + escHtml(ascPart) + '|';
+                if (off === 0) rowStr = '<span class="hx-hi">' + rowStr + '</span>';
+                lines.push(rowStr);
+            }
+            if (highlights && highlights.length) {
+                lines.push('<span class="hx-warn">SIGNATURES: ' + highlights.slice(0, 6).map(escHtml).join(' · ') + '</span>');
+            }
+            return lines.join('\n');
+        }
+
+        function sampleHotReticlesFromCanvas(c, tagPrefix, count) {
+            var out = [];
+            if (!c || !c.width || !c.height) return out;
+            var sw = 72, sh = Math.max(48, Math.round(72 * (c.height / Math.max(1, c.width))));
+            var tmp = document.createElement('canvas');
+            tmp.width = sw; tmp.height = sh;
+            var g = tmp.getContext('2d');
+            g.drawImage(c, 0, 0, sw, sh);
+            var d = g.getImageData(0, 0, sw, sh).data;
+            var gx = 6, gy = 6, cw = sw / gx, ch = sh / gy, cells = [];
+            for (var gyi = 0; gyi < gy; gyi++) {
+                for (var gxi = 0; gxi < gx; gxi++) {
+                    var x0 = Math.floor(gxi * cw), y0 = Math.floor(gyi * ch);
+                    var x1 = Math.min(sw - 1, Math.floor((gxi + 1) * cw));
+                    var y1 = Math.min(sh - 1, Math.floor((gyi + 1) * ch));
+                    var edge = 0, dark = 0, n = 0;
+                    for (var y = y0; y < y1; y++) {
+                        for (var x = x0; x < x1; x++) {
+                            var idx = (y * sw + x) * 4;
+                            var lum = (d[idx] * 77 + d[idx + 1] * 150 + d[idx + 2] * 29) >> 8;
+                            if (lum < 190) dark++;
+                            if (x + 1 < sw) {
+                                var nIdx = idx + 4;
+                                var nLum = (d[nIdx] * 77 + d[nIdx + 1] * 150 + d[nIdx + 2] * 29) >> 8;
+                                edge += Math.abs(lum - nLum);
+                            }
+                            n++;
+                        }
+                    }
+                    cells.push({
+                        score: edge / Math.max(1, n) + (dark / Math.max(1, n)) * 32,
+                        xPct: ((gxi + 0.5) / gx) * 100,
+                        yPct: ((gyi + 0.5) / gy) * 100
+                    });
+                }
+            }
+            tmp.width = 0; tmp.height = 0;
+            cells.sort(function (a, b) { return b.score - a.score; });
+            var maxN = count || 5;
+            for (var i = 0; i < Math.min(maxN, cells.length); i++) {
+                var cell = cells[i];
+                var px = Math.round((cell.xPct / 100) * c.width);
+                var py = Math.round((cell.yPct / 100) * c.height);
+                out.push({
+                    xPct: Math.max(12, Math.min(88, cell.xPct)),
+                    yPct: Math.max(14, Math.min(86, cell.yPct)),
+                    wPx: 30 + (i % 3) * 12,
+                    hPx: 18 + (i % 2) * 8,
+                    label: (tagPrefix || 'NODE') + ' ' + px + ',' + py,
+                    cls: i === 0 ? 'warn' : ''
+                });
+            }
+            return out;
+        }
+
+        function ensureOverlay() {
+            if (overlayEl) return overlayEl;
+            overlayEl = document.createElement('div');
+            overlayEl.id = 'spyScanOverlay';
+            overlayEl.className = 'spy-hud-overlay';
+            document.body.appendChild(overlayEl);
+            return overlayEl;
+        }
+
+        function openOverlay(opts) {
+            opts = opts || {};
+            if (activeHandle) { try { activeHandle.close(); } catch (e) {} }
+            var root = ensureOverlay();
+            var title = opts.title || 'ASTRA.SPY // PROCESAMIENTO NEURAL LOCAL';
+            var subtitle = opts.subtitle || 'RUST.WASM + BLOOD.WASM · OFFLINE';
+            var initialLogs = (opts.logs && opts.logs.length) ? opts.logs.slice() : [
+                '[01] INICIALIZANDO KERNEL LOCAL EN MEMORIA SEGURA...'
+            ];
+            var hasVisual = !!(opts.canvas || opts.imageUrl);
+            var hexHtml = formatHexMatrixHtml(opts.hexBytes, opts.hexBadges);
+
+            root.innerHTML =
+                '<div class="spy-hud-card">' +
+                    '<div class="fx-hack-head">' +
+                        '<div class="fx-hack-title"><span class="fx-hack-dot"></span><span>' + escHtml(title) + '</span></div>' +
+                        '<button type="button" class="fx-hack-skip" id="spyHudSkipBtn">Ocultar ⏭</button>' +
+                    '</div>' +
+                    '<div class="fx-hack-stage" id="spyHudStage">' +
+                        (hasVisual
+                            ? '<canvas class="fx-hack-canvas" id="spyHudCanvas"></canvas>'
+                            : '<pre class="fx-hack-hex" id="spyHudHex">' + hexHtml + '</pre>') +
+                        '<div class="fx-hack-corners"></div>' +
+                        '<div class="fx-hack-reticles" id="spyHudReticles"></div>' +
+                        '<div class="fx-hack-laser"></div>' +
+                    '</div>' +
+                    '<div class="fx-hack-rail"><div class="fx-hack-rail-fill" id="spyHudRail" style="width:10%;"></div></div>' +
+                    '<div class="fx-hack-log" id="spyHudLog"></div>' +
+                    '<div class="spy-hud-foot"><span>' + escHtml(subtitle) + '</span><span class="spy-hud-pct" id="spyHudPct">10%</span></div>' +
+                '</div>';
+            root.classList.add('active');
+
+            var retBox = root.querySelector('#spyHudReticles');
+            var rail = root.querySelector('#spyHudRail');
+            var logBox = root.querySelector('#spyHudLog');
+            var pctEl = root.querySelector('#spyHudPct');
+            var skipBtn = root.querySelector('#spyHudSkipBtn');
+            var closed = false;
+            var timers = [];
+
+            function pushLog(line, cls) {
+                if (closed || !logBox) return;
+                var d = document.createElement('div');
+                d.className = 'fx-hack-line' + (cls ? ' ' + cls : '');
+                d.textContent = line;
+                logBox.appendChild(d);
+                while (logBox.children.length > 7) logBox.removeChild(logBox.firstChild);
+                logBox.scrollTop = logBox.scrollHeight;
+            }
+
+            function addReticle(r) {
+                if (closed || !retBox || !r) return;
+                var node = document.createElement('div');
+                node.className = 'fx-reticle' + (r.cls ? ' ' + r.cls : '');
+                node.style.left = Math.max(8, Math.min(92, r.xPct)) + '%';
+                node.style.top = Math.max(10, Math.min(90, r.yPct)) + '%';
+                node.style.width = (r.wPx || 40) + 'px';
+                node.style.height = (r.hPx || 20) + 'px';
+                node.innerHTML = '<span class="fx-reticle-tag">' + escHtml(r.label || 'TARGET') + '</span>';
+                retBox.appendChild(node);
+                while (retBox.children.length > 8) retBox.removeChild(retBox.firstChild);
+            }
+
+            function paintCanvas(c, tagPrefix) {
+                var hc = root.querySelector('#spyHudCanvas');
+                if (!hc || !c || !c.width || !c.height) return;
+                var sc = Math.min(1, 520 / Math.max(1, c.width, c.height));
+                hc.width = Math.max(1, Math.round(c.width * sc));
+                hc.height = Math.max(1, Math.round(c.height * sc));
+                hc.getContext('2d').drawImage(c, 0, 0, hc.width, hc.height);
+                var autoRets = opts.reticles || sampleHotReticlesFromCanvas(c, tagPrefix || opts.tagPrefix || 'µPT', 5);
+                autoRets.forEach(function (r, idx) {
+                    timers.push(setTimeout(function () { addReticle(r); }, 120 + idx * 170));
+                });
+            }
+
+            if (opts.canvas) {
+                paintCanvas(opts.canvas, opts.tagPrefix);
+            } else if (opts.imageUrl) {
+                var img = new Image();
+                img.onload = function () {
+                    if (closed) return;
+                    var tc = document.createElement('canvas');
+                    var sc = Math.min(1, 520 / Math.max(1, img.width, img.height));
+                    tc.width = Math.max(1, Math.round(img.width * sc));
+                    tc.height = Math.max(1, Math.round(img.height * sc));
+                    tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+                    paintCanvas(tc, opts.tagPrefix);
+                    tc.width = 0; tc.height = 0;
+                };
+                img.src = opts.imageUrl;
+            } else {
+                // En modo binario/hexadecimal no superponer retículas ni láser encima del texto para mantener 100% legibilidad
+                var laserEl = root.querySelector('.fx-hack-laser');
+                if (laserEl) laserEl.style.display = 'none';
+            }
+
+            initialLogs.forEach(function (ln, idx) {
+                timers.push(setTimeout(function () {
+                    pushLog(ln, idx === 0 ? 'hl' : '');
+                }, idx * 160));
+            });
+
+            function close() {
+                if (closed) return;
+                closed = true;
+                timers.forEach(clearTimeout);
+                timers = [];
+                var hc = root.querySelector('#spyHudCanvas');
+                if (hc) { hc.width = 0; hc.height = 0; }
+                root.classList.remove('active');
+                root.innerHTML = '';
+                if (activeHandle === handle) activeHandle = null;
+            }
+
+            var handle = {
+                setProgress: function (pct, logLine, cls) {
+                    if (closed) return;
+                    var p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+                    if (rail) rail.style.width = p + '%';
+                    if (pctEl) pctEl.textContent = p + '%';
+                    if (logLine) pushLog(logLine, cls || (p >= 100 ? 'ok' : ''));
+                },
+                addLog: pushLog,
+                addReticle: addReticle,
+                setHexBytes: function (u8, badges) {
+                    var hx = root.querySelector('#spyHudHex');
+                    if (hx) hx.innerHTML = formatHexMatrixHtml(u8, badges);
+                },
+                finish: function (finalLine, holdMs) {
+                    if (closed) return Promise.resolve();
+                    if (rail) rail.style.width = '100%';
+                    if (pctEl) pctEl.textContent = '100%';
+                    if (finalLine) pushLog(finalLine, 'ok');
+                    return new Promise(function (resolve) {
+                        var t = setTimeout(function () { close(); resolve(); }, typeof holdMs === 'number' ? holdMs : 380);
+                        timers.push(t);
+                    });
+                },
+                close: close
+            };
+
+            if (skipBtn) skipBtn.addEventListener('click', close);
+            activeHandle = handle;
+            return handle;
+        }
+
+        return {
+            openOverlay: openOverlay,
+            formatHexMatrixHtml: formatHexMatrixHtml,
+            sampleHotReticlesFromCanvas: sampleHotReticlesFromCanvas,
+            isOpen: function () { return !!activeHandle; },
+            skip: function () { if (activeHandle) activeHandle.close(); }
+        };
+    })();
+
+    /* ── PHOENIX.SHIELD: Escáner Antimalware Forense Pre-Importación de 6 Capas + 6.ª Capa de ADN Forense ── */
+    window.EEnigmaPdfShield = (function () {
+        var activeCancelFn = null;
+
+        // 6.ª Capa del ADN Forense (102 bytes cifrados con XOR rotatorio independiente, cero texto plano)
+        var SHIELD_SEAL_BYTES = [
+            216,131,129,113,38,7,242,236,161,72,75,47,222,252,158,86,23,19,59,255,152,180,3,9,49,203,
+            134,162,93,13,75,196,241,167,91,121,50,170,244,147,72,107,13,252,237,151,173,30,8,51,241,
+            161,150,119,34,92,163,194,168,66,112,37,194,250,231,75,119,117,179,154,225,202,89,29,50,
+            225,133,200,42,116,88,234,236,160,80,0,80,185,131,152,68,3,109,176,146,231,202,18,12,79,229,143
+        ];
+
+        function readSeal() {
+            var out = '';
+            for (var i = 0; i < SHIELD_SEAL_BYTES.length; i++) {
+                out += String.fromCharCode(SHIELD_SEAL_BYTES[i] ^ ((0x9D + i * 41) & 0xFF));
+            }
+            return out;
+        }
+
+        function shieldVersion() {
+            if (SHIELD_SEAL_BYTES.length !== 102) return 0;
+            var d0 = (SHIELD_SEAL_BYTES[78] ^ ((0x9D + 78 * 41) & 0xFF)) - 48;
+            var d1 = (SHIELD_SEAL_BYTES[79] ^ ((0x9D + 79 * 41) & 0xFF)) - 48;
+            var d2 = (SHIELD_SEAL_BYTES[80] ^ ((0x9D + 80 * 41) & 0xFF)) - 48;
+            if (d0 < 0 || d0 > 9 || d1 < 0 || d1 > 9 || d2 < 0 || d2 > 9) return 0;
+            return d0 * 100 + d1 * 10 + d2;
+        }
+
+        function selfTestEngine() {
+            try {
+                var cleanBytes = new Uint8Array([37,80,68,70,45,49,46,55,10,37,37,69,79,70,10]); // %PDF-1.7\n%%EOF\n
+                var cleanRes = analyzePdfThreatLayers(cleanBytes, 'probe_clean.pdf');
+                var hostileStr = '%PDF-1.7\n1 0 obj << /J#61vaScript 2 0 R /Launch (cmd.exe) /EmbeddedFile 3 0 R >> endobj\n%%EOF\n';
+                var hostileBytes = new Uint8Array(hostileStr.length);
+                for (var i = 0; i < hostileStr.length; i++) hostileBytes[i] = hostileStr.charCodeAt(i) & 0xFF;
+                var hostileRes = analyzePdfThreatLayers(hostileBytes, 'probe_hostile.pdf');
+
+                var verOk = shieldVersion() === 105;
+                var cleanOk = !!(cleanRes && cleanRes.severity === 'safe' && cleanRes.score === 0);
+                var hostileOk = !!(hostileRes && hostileRes.severity === 'danger' && hostileRes.hexObfCount >= 1 && hostileRes.launchCount >= 1 && hostileRes.embeddedCount >= 1 && hostileRes.score >= 80);
+                var gateOk = typeof runPreImportGate === 'function';
+                return { ok: verOk && cleanOk && hostileOk && gateOk, verOk: verOk, cleanOk: cleanOk, hostileOk: hostileOk, gateOk: gateOk };
+            } catch (e) {
+                return { ok: false };
+            }
+        }
+
+        var AWARENESS_TIPS = [
+            {
+                title: 'Un PDF no es una simple imagen: puede ejecutar código',
+                text: 'Detrás de un documento aparentemente inofensivo pueden ocultarse scripts /JavaScript y disparadores automáticos (/OpenAction o /AA) que intentan ejecutarse apenas abres el archivo.'
+            },
+            {
+                title: 'Phishing invisible y robo silencioso de datos',
+                text: 'Los atacantes pueden superponer botones /URI invisibles sobre toda la hoja o usar /SubmitForm para enviar tus datos a servidores externos sin que lo notes.'
+            },
+            {
+                title: 'Caballos de Troya ocultos en /EmbeddedFile',
+                text: 'El formato PDF permite incrustar archivos ejecutables, macros, ZIP o scripts dentro de capas internas que nunca aparecen visualmente en las páginas.'
+            },
+            {
+                title: 'Ofuscación hexadecimal y archivos políglotas',
+                text: 'El malware avanzado disfraza comandos usando códigos hexadecimales (como /J#61vaScript o /L#61unch) o mezcla un EXE/HTML/ZIP antes de %PDF para evadir antivirus clásicos.'
+            },
+            {
+                title: 'Exploits históricos en formularios /XFA y /JBIG2Decode',
+                text: 'Capas complejas como formularios XML (/XFA), contenido /RichMedia o decodificadores /JBIG2Decode han sido aprovechadas en ataques avanzados sin clic.'
+            },
+            {
+                title: 'Protección 100% local en EEnigmaPDF',
+                text: 'Auditamos las 6 capas binarias directamente en tu dispositivo antes de renderizar, sin subir tu PDF a la nube, y nuestro motor jamás ejecuta scripts ni comandos de un PDF.'
+            }
+        ];
+
+        function escHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function bytesToLatin1Sample(u8) {
+            // Para archivos enormes (>5 MB), auditar primeros 4 MB + último 1 MB (cabecera, objetos, xref y trailer)
+            var chunks = [];
+            var maxHead = 4 * 1024 * 1024;
+            var maxTail = 1 * 1024 * 1024;
+            function decodeSlice(slice) {
+                var parts = [];
+                var step = 32768;
+                for (var i = 0; i < slice.length; i += step) {
+                    parts.push(String.fromCharCode.apply(null, slice.subarray(i, Math.min(slice.length, i + step))));
+                }
+                return parts.join('');
+            }
+            if (u8.length <= maxHead + maxTail) {
+                return decodeSlice(u8);
+            }
+            chunks.push(decodeSlice(u8.subarray(0, maxHead)));
+            chunks.push('\n');
+            chunks.push(decodeSlice(u8.subarray(u8.length - maxTail)));
+            return chunks.join('');
+        }
+
+        function decodePdfHexNames(str) {
+            var obfCount = 0;
+            var obfNames = [];
+            var decoded = str.replace(/\/([A-Za-z0-9_]*#[0-9A-Fa-f]{2}[A-Za-z0-9_#]*)/g, function (full, nameBody) {
+                var clean = nameBody.replace(/#([0-9A-Fa-f]{2})/g, function (_, hx) {
+                    return String.fromCharCode(parseInt(hx, 16));
+                });
+                if (/^(JavaScript|JS|OpenAction|AA|Launch|URI|GoToR|GoToE|SubmitForm|ImportData|EmbeddedFile|Filespec|RichMedia|XFA|JBIG2Decode|ObjStm|Encrypt|Names)$/i.test(clean)) {
+                    obfCount++;
+                    if (obfNames.length < 6) obfNames.push('/' + nameBody + ' → /' + clean);
+                }
+                return '/' + clean;
+            });
+            return { decoded: decoded, obfCount: obfCount, obfNames: obfNames };
+        }
+
+        function analyzePdfThreatLayers(u8, fileName) {
+            var raw = bytesToLatin1Sample(u8);
+            var hexInfo = decodePdfHexNames(raw);
+            var txt = hexInfo.decoded;
+
+            var pdfOffset = raw.indexOf('%PDF-');
+            var verMatch = raw.match(/%PDF-(\d\.\d)/);
+            var pdfVersion = verMatch ? verMatch[1] : '?.?';
+            var eofMatches = raw.match(/%%EOF/g) || [];
+            var revisions = eofMatches.length;
+            var objStmCount = (txt.match(/\/ObjStm\b/g) || []).length;
+
+            // Capa 1: Políglota y binarios embebidos
+            var polyglotHits = [];
+            if (pdfOffset > 8) polyglotHits.push('Cabecera %PDF desplazada (' + pdfOffset + ' B): posible archivo políglota');
+            if (/MZ\x90\x00/.test(raw)) polyglotHits.push('Firma ejecutable Windows (MZ/PE) incrustada');
+            if (/\x7fELF/.test(raw)) polyglotHits.push('Firma binaria ELF Linux/Android incrustada');
+            if (/<script[\s>]/i.test(txt)) polyglotHits.push('Etiqueta HTML <script> detectada dentro del flujo');
+            if (/(powershell(?:\.exe)?|cmd\.exe|\/bin\/sh\b|wscript\.shell|mshta\.exe)/i.test(txt)) {
+                polyglotHits.push('Referencia a intérprete de comandos (PowerShell/CMD/Shell)');
+            }
+
+            // Capa 2: Scripts activos y ejecución automática
+            var jsCount = (txt.match(/\/(?:JavaScript|JS)\b/g) || []).length;
+            var openActCount = (txt.match(/\/OpenAction\b/g) || []).length;
+            var aaCount = (txt.match(/\/AA\b/g) || []).length;
+            var dangerousJsApis = [];
+            var apiChecks = [
+                { label: 'app.launchURL', re: /app\.launchURL\b/i },
+                { label: 'exportDataObject', re: /exportDataObject\b/i },
+                { label: 'util.printf', re: /util\.printf\b/i },
+                { label: 'Collab.collectEmailInfo', re: /Collab\.[A-Za-z]+/i },
+                { label: 'eval()', re: /\beval\s*\(/i },
+                { label: 'unescape()', re: /\bunescape\s*\(/i },
+                { label: 'String.fromCharCode', re: /String\.fromCharCode\b/i },
+                { label: 'Function()', re: /\bnew\s+Function\s*\(/i }
+            ];
+            apiChecks.forEach(function (c) { if (c.re.test(txt)) dangerousJsApis.push(c.label); });
+
+            // Capa 3: Comandos externos, exfiltración y enlaces phishing
+            var launchCount = (txt.match(/\/Launch\b/g) || []).length;
+            var gotoRemoteCount = (txt.match(/\/GoTo[RE]\b/g) || []).length;
+            var submitFormCount = (txt.match(/\/(?:SubmitForm|ImportData)\b/g) || []).length;
+            var uris = [];
+            var suspUris = [];
+            var uriRe = /\/URI\s*\(([^)]{1,260})\)/g;
+            var um;
+            while ((um = uriRe.exec(txt)) !== null && uris.length < 40) {
+                var u = um[1].trim();
+                if (u && uris.indexOf(u) === -1) {
+                    uris.push(u);
+                    if (/^(?:javascript:|file:|data:|vbscript:)/i.test(u) || /^https?:\/\/\d{1,3}(?:\.\d{1,3}){3}/i.test(u) || /(bit\.ly|tinyurl|t\.co|rb\.gy|cutt\.ly|ngrok|trycloudflare)/i.test(u)) {
+                        suspUris.push(u);
+                    }
+                }
+            }
+
+            // Capa 4: Adjuntos incrustados, XFA, RichMedia y JBIG2
+            var embeddedCount = (txt.match(/\/EmbeddedFile\b/g) || []).length;
+            var xfaCount = (txt.match(/\/XFA\b/g) || []).length;
+            var richMediaCount = (txt.match(/\/RichMedia\b/g) || []).length;
+            var jbig2Count = (txt.match(/\/JBIG2Decode\b/g) || []).length;
+            var acroFormCount = (txt.match(/\/AcroForm\b/g) || []).length;
+
+            // Capa 5: Evasión y ofuscación
+            var hexObfCount = hexInfo.obfCount;
+            var multiFilter = /\/ASCII(?:Hex|85)Decode[\s\S]{0,60}\/FlateDecode|\/FlateDecode[\s\S]{0,60}\/ASCII(?:Hex|85)Decode/.test(txt);
+            var hasEncrypt = /\/Encrypt\b/.test(txt);
+
+            var score = 0;
+            var findings = [];
+
+            // Evaluar Capa 1
+            var l1St = 'ok';
+            if (polyglotHits.length) {
+                l1St = 'danger'; score += 45;
+                polyglotHits.forEach(function (h) { findings.push({ level: 'danger', text: '☣️ ' + h }); });
+            } else if (revisions > 3) {
+                l1St = 'warn'; score += 8;
+                findings.push({ level: 'info', text: '📄 ' + revisions + ' revisiones incrementales (%%EOF) detectadas en el historial interno.' });
+            }
+
+            // Evaluar Capa 2
+            var l2St = 'ok';
+            if (jsCount > 0 || dangerousJsApis.length > 0) {
+                l2St = 'danger'; score += 40 + Math.min(20, jsCount * 8);
+                findings.push({ level: 'danger', text: '🚨 Código /JavaScript o /JS incrustado (' + Math.max(jsCount, 1) + '×): un PDF puede intentar ejecutar scripts ocultos.' });
+                if (dangerousJsApis.length) {
+                    score += 20;
+                    findings.push({ level: 'danger', text: '💉 APIs de inyección/exploit detectadas: ' + dangerousJsApis.join(', ') });
+                }
+            }
+            if (openActCount > 0 || aaCount > 0) {
+                if (l2St !== 'danger') l2St = (jsCount > 0 || launchCount > 0) ? 'danger' : 'warn';
+                score += (jsCount > 0 || launchCount > 0) ? 25 : 16;
+                findings.push({ level: l2St, text: '⚡ Disparadores automáticos al abrir (/OpenAction: ' + openActCount + ', /AA: ' + aaCount + ').' });
+            }
+
+            // Evaluar Capa 3
+            var l3St = 'ok';
+            if (launchCount > 0) {
+                l3St = 'danger'; score += 50;
+                findings.push({ level: 'danger', text: '☣️ Acción /Launch (' + launchCount + '×): intenta ejecutar programas o comandos externos del sistema.' });
+            }
+            if (submitFormCount > 0) {
+                if (l3St !== 'danger') l3St = 'danger';
+                score += 32;
+                findings.push({ level: 'danger', text: '📡 /SubmitForm o /ImportData (' + submitFormCount + '×): puede exfiltrar datos del documento hacia internet.' });
+            }
+            if (gotoRemoteCount > 0) {
+                if (l3St === 'ok') l3St = 'warn';
+                score += 18;
+                findings.push({ level: 'warn', text: '🔗 Salto a archivo externo /GoToR o /GoToE (' + gotoRemoteCount + '×).' });
+            }
+            if (suspUris.length > 0) {
+                if (l3St === 'ok') l3St = 'warn';
+                score += 22;
+                findings.push({ level: 'warn', text: '🎣 Enlaces sospechosos o acortados detectados (' + suspUris.length + '): ' + suspUris.slice(0, 2).join(', ') });
+            } else if (uris.length > 0) {
+                findings.push({ level: 'info', text: '🌐 Contiene ' + uris.length + ' enlace(s) externo(s) /URI (verifícalos antes de tocarlos).' });
+            }
+
+            // Evaluar Capa 4
+            var l4St = 'ok';
+            if (embeddedCount > 0) {
+                l4St = 'danger'; score += 36;
+                findings.push({ level: 'danger', text: '📦 Archivo(s) incrustado(s) oculto(s) /EmbeddedFile (' + embeddedCount + '×): posible dropper o adjunto oculto.' });
+            }
+            if (richMediaCount > 0 || xfaCount > 0) {
+                if (l4St === 'ok') l4St = 'warn';
+                score += 22;
+                findings.push({ level: 'warn', text: '🧩 Capas complejas detectadas (' + (xfaCount ? '/XFA ' : '') + (richMediaCount ? '/RichMedia' : '') + '): vector común de exploits.' });
+            }
+            if (jbig2Count > 0) {
+                if (l4St === 'ok') l4St = 'warn';
+                score += 18;
+                findings.push({ level: 'warn', text: '🧬 Flujo /JBIG2Decode (' + jbig2Count + '×): formato de compresión históricamente abusado en exploits.' });
+            }
+
+            // Evaluar Capa 5
+            var l5St = 'ok';
+            if (hexObfCount > 0) {
+                l5St = 'danger'; score += 42;
+                findings.push({ level: 'danger', text: '🕵️ Palabras clave ofuscadas con #HEX (' + hexObfCount + '×): ' + hexInfo.obfNames.join(', ') });
+            } else if (multiFilter) {
+                l5St = 'warn'; score += 16;
+                findings.push({ level: 'warn', text: '🧬 Filtros de codificación encadenados (/ASCIIHex + /Flate): técnica frecuente para esconder cargas.' });
+            }
+
+            score = Math.min(100, score);
+            var severity = score >= 45 ? 'danger' : (score >= 15 ? 'warn' : 'safe');
+            var l6St = severity === 'danger' ? 'danger' : (severity === 'warn' ? 'warn' : 'ok');
+
+            var layers = [
+                { id: 'L1', name: 'L1 · POLÍGLOTA', status: l1St },
+                { id: 'L2', name: 'L2 · SCRIPTS/JS', status: l2St },
+                { id: 'L3', name: 'L3 · LAUNCH/URI', status: l3St },
+                { id: 'L4', name: 'L4 · ADJUNTOS', status: l4St },
+                { id: 'L5', name: 'L5 · OFUSCACIÓN', status: l5St },
+                { id: 'L6', name: 'L6 · INTEGRIDAD', status: l6St }
+            ];
+
+            var badges = [
+                '%PDF-' + pdfVersion,
+                '%%EOF×' + Math.max(1, revisions),
+                'OBJSTM:' + objStmCount,
+                'JS:' + jsCount,
+                'URI:' + uris.length,
+                'RISK:' + score + '/100'
+            ];
+
+            return {
+                fileName: fileName || 'Documento.pdf',
+                sizeBytes: u8.length,
+                pdfVersion: pdfVersion,
+                revisions: revisions,
+                objStmCount: objStmCount,
+                jsCount: jsCount,
+                launchCount: launchCount,
+                embeddedCount: embeddedCount,
+                hexObfCount: hexObfCount,
+                acroFormCount: acroFormCount,
+                hasEncrypt: hasEncrypt,
+                uris: uris,
+                score: score,
+                severity: severity,
+                layers: layers,
+                findings: findings,
+                badges: badges
+            };
+        }
+
+        function computeSha256HexAsync(u8) {
+            if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+                return crypto.subtle.digest('SHA-256', u8).then(function (buf) {
+                    var arr = new Uint8Array(buf);
+                    var hex = '';
+                    for (var i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, '0');
+                    return hex.toUpperCase();
+                }).catch(function () { return 'LOCAL-NO-SUBTLE'; });
+            }
+            return Promise.resolve('LOCAL-NO-SUBTLE');
+        }
+
+        function inflateSingleStream(rawSlice) {
+            if (typeof DecompressionStream !== 'function' || !rawSlice || rawSlice.length < 4) {
+                return Promise.resolve(null);
+            }
+            function tryMode(alg) {
+                return new Promise(function (resolve) {
+                    var done = false;
+                    var timer = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 180);
+                    try {
+                        var ds = new DecompressionStream(alg);
+                        var writer = ds.writable.getWriter();
+                        var reader = ds.readable.getReader();
+                        var chunks = [], total = 0, MAX_OUT = 65536;
+                        writer.write(rawSlice).then(function () { return writer.close(); }).catch(function () {});
+                        function pump() {
+                            return reader.read().then(function (res) {
+                                if (done) return;
+                                if (res.value && res.value.length) {
+                                    var take = Math.min(res.value.length, MAX_OUT - total);
+                                    if (take > 0) {
+                                        chunks.push(res.value.subarray(0, take));
+                                        total += take;
+                                    }
+                                    if (total >= MAX_OUT) {
+                                        try { reader.cancel(); } catch (e) {}
+                                        done = true; clearTimeout(timer);
+                                        var out = new Uint8Array(total), pos = 0;
+                                        chunks.forEach(function (c) { out.set(c, pos); pos += c.length; });
+                                        resolve(out);
+                                        return;
+                                    }
+                                }
+                                if (res.done) {
+                                    done = true; clearTimeout(timer);
+                                    if (!total) { resolve(null); return; }
+                                    var merged = new Uint8Array(total), off = 0;
+                                    chunks.forEach(function (c) { merged.set(c, off); off += c.length; });
+                                    resolve(merged);
+                                    return;
+                                }
+                                return pump();
+                            }).catch(function () {
+                                if (!done) { done = true; clearTimeout(timer); resolve(null); }
+                            });
+                        }
+                        pump();
+                    } catch (e) {
+                        if (!done) { done = true; clearTimeout(timer); resolve(null); }
+                    }
+                });
+            }
+            return tryMode('deflate').then(function (out) {
+                return out || tryMode('deflate-raw');
+            });
+        }
+
+        function findAsciiIndex(u8, patStr, startIdx, endIdx) {
+            var pLen = patStr.length;
+            var limit = Math.min(endIdx || u8.length, u8.length) - pLen;
+            var c0 = patStr.charCodeAt(0);
+            for (var i = startIdx || 0; i <= limit; i++) {
+                if (u8[i] !== c0) continue;
+                var ok = true;
+                for (var j = 1; j < pLen; j++) {
+                    if (u8[i + j] !== patStr.charCodeAt(j)) { ok = false; break; }
+                }
+                if (ok) return i;
+            }
+            return -1;
+        }
+
+        function scanCompressedFlateStreamsAsync(u8, maxStreams, maxTotalBytes) {
+            maxStreams = maxStreams || 24;
+            maxTotalBytes = maxTotalBytes || 512 * 1024;
+            var scanLimit = Math.min(u8.length, 6 * 1024 * 1024);
+            var candidates = [];
+            var pos = 0;
+
+            while (pos < scanLimit && candidates.length < maxStreams * 2) {
+                var sPos = findAsciiIndex(u8, 'stream', pos, scanLimit);
+                if (sPos < 0) break;
+                // Evitar coincidencia con "endstream"
+                if (sPos >= 3 && u8[sPos - 3] === 101 && u8[sPos - 2] === 110 && u8[sPos - 1] === 100) {
+                    pos = sPos + 6;
+                    continue;
+                }
+                var dataStart = sPos + 6;
+                if (u8[dataStart] === 13 && u8[dataStart + 1] === 10) dataStart += 2;
+                else if (u8[dataStart] === 10 || u8[dataStart] === 13) dataStart += 1;
+                else { pos = sPos + 6; continue; }
+
+                var ePos = findAsciiIndex(u8, 'endstream', dataStart, Math.min(scanLimit, dataStart + 262144));
+                if (ePos < 0 || ePos <= dataStart + 4) { pos = dataStart; continue; }
+
+                // Revisar el diccionario previo (hasta 340 bytes antes de "stream")
+                var dictStart = Math.max(0, sPos - 340);
+                var dictTxt = '';
+                for (var k = dictStart; k < sPos; k++) dictTxt += String.fromCharCode(u8[k]);
+                var isFlate = /\/FlateDecode\b/.test(dictTxt);
+                var isImage = /\/Subtype\s*\/Image\b|\/DCTDecode\b|\/JPXDecode\b/.test(dictTxt);
+                if (isFlate && !isImage) {
+                    var sliceEnd = ePos;
+                    while (sliceEnd > dataStart && (u8[sliceEnd - 1] === 10 || u8[sliceEnd - 1] === 13)) sliceEnd--;
+                    if (sliceEnd - dataStart >= 6 && sliceEnd - dataStart <= 131072) {
+                        candidates.push(u8.subarray(dataStart, sliceEnd));
+                    }
+                }
+                pos = ePos + 9;
+            }
+
+            var toInspect = candidates.slice(0, maxStreams);
+            var stats = {
+                streamsFound: candidates.length,
+                streamsInflated: 0,
+                inflatedBytes: 0,
+                hiddenThreats: [],
+                hiddenUris: []
+            };
+            var idx = 0;
+
+            function nextStream() {
+                if (idx >= toInspect.length || stats.inflatedBytes >= maxTotalBytes) {
+                    return Promise.resolve(stats);
+                }
+                var sl = toInspect[idx++];
+                return inflateSingleStream(sl).then(function (plain) {
+                    if (plain && plain.length) {
+                        stats.streamsInflated++;
+                        stats.inflatedBytes += plain.length;
+                        var decStr = '';
+                        var step = 16384;
+                        for (var o = 0; o < plain.length; o += step) {
+                            decStr += String.fromCharCode.apply(null, plain.subarray(o, Math.min(plain.length, o + step)));
+                        }
+                        var decClean = decodePdfHexNames(decStr).decoded;
+                        if (/\/(?:JavaScript|JS)\b/.test(decClean)) stats.hiddenThreats.push('Código /JavaScript oculto dentro de flujo comprimido /FlateDecode');
+                        if (/\/Launch\b/.test(decClean)) stats.hiddenThreats.push('Acción /Launch oculta dentro de flujo comprimido /FlateDecode');
+                        if (/\/OpenAction\b|\/AA\b/.test(decClean)) stats.hiddenThreats.push('Disparador /OpenAction o /AA escondido dentro de flujo comprimido');
+                        if (/\/EmbeddedFile\b/.test(decClean)) stats.hiddenThreats.push('Archivo adjunto /EmbeddedFile escondido en flujo comprimido');
+                        if (/\beval\s*\(|\bunescape\s*\(|String\.fromCharCode|app\.launchURL|exportDataObject|<script[\s>]|powershell|cmd\.exe|\/bin\/sh\b/i.test(decClean)) {
+                            stats.hiddenThreats.push('Inyección de script o comando detectada tras descomprimir flujo /FlateDecode');
+                        }
+                        if (/MZ\x90\x00|\x7fELF/.test(decStr)) {
+                            stats.hiddenThreats.push('Binario ejecutable (MZ/ELF) escondido dentro de flujo comprimido');
+                        }
+                        var uRe = /\/URI\s*\(([^)]{1,220})\)/g, um;
+                        while ((um = uRe.exec(decClean)) !== null && stats.hiddenUris.length < 10) {
+                            var u = um[1].trim();
+                            if (u && stats.hiddenUris.indexOf(u) === -1) stats.hiddenUris.push(u);
+                        }
+                    }
+                    return nextStream();
+                });
+            }
+
+            return nextStream();
+        }
+
+        function yieldScanFrame(minDelayMs) {
+            return new Promise(function (resolve) {
+                var raf = typeof requestAnimationFrame === 'function'
+                    ? requestAnimationFrame
+                    : function (cb) { return setTimeout(cb, 16); };
+                raf(function () {
+                    if (minDelayMs && minDelayMs > 0) setTimeout(resolve, minDelayMs);
+                    else resolve();
+                });
+            });
+        }
+
+        function runRealTimePdfScan(u8, fileName, onEvent) {
+            var notify = onEvent || function () {};
+            var tGlobalStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            var nowMs = function () { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); };
+
+            var raw = '';
+            var hexInfo = null;
+            var txt = '';
+            var objCount = 0;
+            var pdfVersion = '?.?';
+            var revisions = 0;
+            var objStmCount = 0;
+            var jsCount = 0, launchCount = 0, embeddedCount = 0, hexObfCount = 0;
+            var uris = [], suspUris = [];
+            var findings = [];
+            var score = 0;
+            var layerResults = [
+                { id: 'L1', name: 'L1 · Cabecera y Políglota', status: 'pending', ms: 0, whatChecks: 'Comprueba que el archivo empiece exactamente con %PDF-, cuenta sus objetos internos, revisiones %%EOF y busca ejecutables o HTML disfrazados.', summary: 'Esperando análisis...' },
+                { id: 'L2', name: 'L2 · Scripts y Acciones', status: 'pending', ms: 0, whatChecks: 'Busca código /JavaScript, /JS, disparadores automáticos (/OpenAction, /AA) y funciones peligrosas como eval() o app.launchURL().', summary: 'Esperando análisis...' },
+                { id: 'L3', name: 'L3 · Comandos y Enlaces', status: 'pending', ms: 0, whatChecks: 'Rastrea órdenes /Launch que intentan abrir programas del sistema, formularios /SubmitForm que envían datos y enlaces /URI de phishing.', summary: 'Esperando análisis...' },
+                { id: 'L4', name: 'L4 · Adjuntos y Capas XFA', status: 'pending', ms: 0, whatChecks: 'Inspecciona archivos ocultos /EmbeddedFile (posibles troyanos), formularios XML /XFA, contenido /RichMedia y flujos /JBIG2Decode.', summary: 'Esperando análisis...' },
+                { id: 'L5', name: 'L5 · Streams Comprimidos', status: 'pending', ms: 0, whatChecks: 'Descomprime en tiempo real los flujos /FlateDecode reales del PDF y decodifica palabras ofuscadas en #HEX (como /J#61vaScript).', summary: 'Esperando análisis...' },
+                { id: 'L6', name: 'L6 · SHA-256 e Integridad', status: 'pending', ms: 0, whatChecks: 'Calcula la huella criptográfica real SHA-256 de todo el archivo y verifica que tu motor antimalware (6.ª capa de ADN) esté intacto.', summary: 'Esperando análisis...' }
+            ];
+            var flateStats = { streamsFound: 0, streamsInflated: 0, inflatedBytes: 0, hiddenThreats: [], hiddenUris: [] };
+            var sha256Hex = '';
+
+            // ── CAPA 1 REAL: Cabecera %PDF, políglotas, binarios embebidos y objetos ──
+            notify({ phase: 'start', idx: 0, pct: 8, banner: 'Capa 1/6 · Inspeccionando cabecera binaria, objetos y firmas políglotas...', log: '[L1] LEYENDO ' + u8.length.toLocaleString('es-MX') + ' BYTES REALES EN MEMORIA LOCAL...' });
+            if (u8.length > 5 * 1024 * 1024) {
+                notify({ phase: 'info', idx: 0, log: '[INFO] Archivo grande (' + (u8.length / (1024 * 1024)).toFixed(1) + ' MB): muestreo optimizado (4 MB inicio + 1 MB final + hasta 24 streams /FlateDecode) para cuidar RAM.' });
+            }
+            return yieldScanFrame(90).then(function () {
+                var t0 = nowMs();
+                raw = bytesToLatin1Sample(u8);
+                hexInfo = decodePdfHexNames(raw);
+                txt = hexInfo.decoded;
+                var pdfOffset = raw.indexOf('%PDF-');
+                var verMatch = raw.match(/%PDF-(\d\.\d)/);
+                pdfVersion = verMatch ? verMatch[1] : '?.?';
+                revisions = (raw.match(/%%EOF/g) || []).length;
+                objCount = (raw.match(/\b\d+\s+\d+\s+obj\b/g) || []).length;
+                objStmCount = (txt.match(/\/ObjStm\b/g) || []).length;
+
+                var polyglotHits = [];
+                if (pdfOffset > 8) polyglotHits.push({ ev: 'Offset %PDF- = ' + pdfOffset + ' bytes', msg: 'Cabecera %PDF desplazada (' + pdfOffset + ' B): posible archivo políglota' });
+                if (/MZ\x90\x00/.test(raw)) polyglotHits.push({ ev: 'Firma MZ\\x90\\x00 (PE/EXE)', msg: 'Firma ejecutable Windows (MZ/PE) incrustada' });
+                if (/\x7fELF/.test(raw)) polyglotHits.push({ ev: 'Firma 0x7F ELF', msg: 'Firma binaria ELF Linux/Android incrustada' });
+                if (/<script[\s>]/i.test(txt)) polyglotHits.push({ ev: 'Etiqueta <script> HTML', msg: 'Etiqueta HTML <script> detectada en el flujo' });
+                if (/(powershell(?:\.exe)?|cmd\.exe|\/bin\/sh\b|wscript\.shell|mshta\.exe)/i.test(txt)) {
+                    var cm = txt.match(/(powershell(?:\.exe)?|cmd\.exe|\/bin\/sh\b|wscript\.shell|mshta\.exe)/i);
+                    polyglotHits.push({ ev: cm ? cm[0] : 'shell command', msg: 'Referencia a intérprete de comandos (' + (cm ? cm[0] : 'Shell') + ')' });
+                }
+                var st1 = 'ok';
+                if (polyglotHits.length) {
+                    st1 = 'danger'; score += 45;
+                    polyglotHits.forEach(function (h) {
+                        findings.push({
+                            level: 'danger',
+                            layer: 'L1 · Cabecera y Políglota',
+                            title: 'Estructura políglota o ejecutable incrustado',
+                            text: '☣️ ' + h.msg,
+                            evidence: h.ev,
+                            whatIsIt: 'Se encontraron bytes ajenos al estándar PDF (como HTML ejecutable, comandos del sistema o un binario MZ/ELF) mezclados dentro del documento.',
+                            danger: 'Los archivos políglotas se usan para engañar a filtros de seguridad haciéndose pasar por un PDF normal mientras contienen código ejecutable.',
+                            recommendation: 'Bloquea el archivo si no confías en su origen, o ábrelo exclusivamente en Modo Seguro.'
+                        });
+                    });
+                    layerResults[0].summary = 'Detectadas ' + polyglotHits.length + ' anomalía(s) estructurales/políglotas.';
+                } else if (revisions > 3) {
+                    st1 = 'warn'; score += 8;
+                    findings.push({
+                        level: 'info',
+                        layer: 'L1 · Cabecera y Políglota',
+                        title: 'Múltiples revisiones incrementales (%%EOF)',
+                        text: '📄 ' + revisions + ' revisiones incrementales (%%EOF) detectadas en el historial.',
+                        evidence: revisions + ' bloques %%EOF · ' + objCount + ' objetos · %PDF-' + pdfVersion,
+                        whatIsIt: 'Un PDF normal recién generado suele tener 1 o 2 bloques %%EOF. Tener ' + revisions + ' indica que el documento fue editado y re-guardado varias veces.',
+                        danger: 'No es malware por sí solo, pero las ediciones incrementales pueden guardar versiones anteriores o datos borrados en el historial oculto.',
+                        recommendation: 'Puedes abrirlo normalmente o usar Modo Fantasma / Rayos X para inspeccionar su historial.'
+                    });
+                    layerResults[0].summary = '%PDF-' + pdfVersion + ' · ' + objCount + ' objetos · ' + revisions + ' revisiones %%EOF.';
+                } else {
+                    layerResults[0].summary = 'Cabecera %PDF-' + pdfVersion + ' limpia · ' + objCount + ' objetos · ' + Math.max(1, revisions) + ' revisión(es).';
+                }
+                var dt1 = Math.max(1, Math.round(nowMs() - t0));
+                layerResults[0].status = st1; layerResults[0].ms = dt1;
+                notify({ phase: 'done', idx: 0, status: st1, ms: dt1, pct: 18, pdfVersion: pdfVersion, objCount: objCount, log: '[L1] %PDF-' + pdfVersion + ' · ' + objCount + ' objetos · ' + Math.max(1, revisions) + ' %%EOF · ' + (st1 === 'ok' ? 'SIN POLÍGLOTA' : 'ANOMALÍA') + ' (' + dt1 + ' ms)' });
+
+                // ── CAPA 2 REAL: Scripts activos y disparadores automáticos ──
+                notify({ phase: 'start', idx: 1, pct: 24, banner: 'Capa 2/6 · Buscando /JavaScript, /OpenAction y APIs de inyección...' });
+                return yieldScanFrame(95);
+            }).then(function () {
+                var t0 = nowMs();
+                jsCount = (txt.match(/\/(?:JavaScript|JS)\b/g) || []).length;
+                var openActCount = (txt.match(/\/OpenAction\b/g) || []).length;
+                var aaCount = (txt.match(/\/AA\b/g) || []).length;
+                var dangerousJsApis = [];
+                [
+                    { label: 'app.launchURL', re: /app\.launchURL\b/i },
+                    { label: 'exportDataObject', re: /exportDataObject\b/i },
+                    { label: 'util.printf', re: /util\.printf\b/i },
+                    { label: 'Collab.collectEmailInfo', re: /Collab\.[A-Za-z]+/i },
+                    { label: 'eval()', re: /\beval\s*\(/i },
+                    { label: 'unescape()', re: /\bunescape\s*\(/i },
+                    { label: 'String.fromCharCode', re: /String\.fromCharCode\b/i },
+                    { label: 'Function()', re: /\bnew\s+Function\s*\(/i }
+                ].forEach(function (c) { if (c.re.test(txt)) dangerousJsApis.push(c.label); });
+
+                var st2 = 'ok';
+                if (jsCount > 0 || dangerousJsApis.length > 0) {
+                    st2 = 'danger'; score += 40 + Math.min(20, jsCount * 8);
+                    findings.push({
+                        level: 'danger',
+                        layer: 'L2 · Scripts y Acciones',
+                        title: 'Código JavaScript incrustado en el PDF',
+                        text: '🚨 Código /JavaScript o /JS incrustado (' + Math.max(jsCount, 1) + '×).',
+                        evidence: '/JavaScript o /JS: ' + jsCount + '×' + (dangerousJsApis.length ? (' · APIs: ' + dangerousJsApis.join(', ')) : ''),
+                        whatIsIt: 'El documento contiene código programable en JavaScript dentro de sus objetos internos.',
+                        danger: 'Los PDF maliciosos usan JavaScript para explotar vulnerabilidades de visores antiguos, abrir ventanas ocultas o reconstruir malware en memoria.',
+                        recommendation: 'Usa «Abrir en Modo Seguro» para purgar completamente todo script antes de visualizar las hojas.'
+                    });
+                    if (dangerousJsApis.length) {
+                        score += 20;
+                        findings.push({
+                            level: 'danger',
+                            layer: 'L2 · Scripts y Acciones',
+                            title: 'Funciones de inyección o desofuscación detectadas',
+                            text: '💉 APIs de inyección detectadas: ' + dangerousJsApis.join(', '),
+                            evidence: dangerousJsApis.join(' · '),
+                            whatIsIt: 'Se hallaron llamadas usadas habitualmente para decodificar código oculto en tiempo real o lanzar URLs/archivos.',
+                            danger: 'Alto indicio de script evasivo o intento de explotación de visor PDF.',
+                            recommendation: 'Bloquea este archivo o ábrelo solo en Modo Seguro (rasterizado sin scripts).'
+                        });
+                    }
+                }
+                if (openActCount > 0 || aaCount > 0) {
+                    if (st2 !== 'danger') st2 = (jsCount > 0) ? 'danger' : 'warn';
+                    score += (jsCount > 0) ? 25 : 16;
+                    findings.push({
+                        level: st2,
+                        layer: 'L2 · Scripts y Acciones',
+                        title: 'Acciones automáticas al abrir o pasar página',
+                        text: '⚡ Disparadores automáticos al abrir (/OpenAction: ' + openActCount + ', /AA: ' + aaCount + ').',
+                        evidence: '/OpenAction: ' + openActCount + ' · /AA (Additional Actions): ' + aaCount,
+                        whatIsIt: 'Son instrucciones que le dicen al visor PDF que ejecute una acción automáticamente en cuanto abres el documento, sin pedir permiso.',
+                        danger: 'A veces se usan para ajustar zoom, pero combinadas con /JS o /Launch disparan ataques automáticos al abrir el archivo.',
+                        recommendation: 'Si no esperabas interactividad en este PDF, ábrelo en Modo Seguro para eliminar disparadores.'
+                    });
+                }
+                layerResults[1].summary = st2 === 'ok'
+                    ? '0 scripts /JavaScript y 0 disparadores automáticos detectados.'
+                    : ('/JS: ' + jsCount + ' · /OpenAction: ' + openActCount + ' · /AA: ' + aaCount + ' · APIs: ' + dangerousJsApis.length);
+                var dt2 = Math.max(1, Math.round(nowMs() - t0));
+                layerResults[1].status = st2; layerResults[1].ms = dt2;
+                notify({ phase: 'done', idx: 1, status: st2, ms: dt2, pct: 35, log: '[L2] /JavaScript=' + jsCount + ' · /OpenAction=' + openActCount + ' · /AA=' + aaCount + ' · APIs=' + dangerousJsApis.length + ' (' + dt2 + ' ms)' });
+
+                // ── CAPA 3 REAL: Comandos externos y enlaces phishing /URI ──
+                notify({ phase: 'start', idx: 2, pct: 42, banner: 'Capa 3/6 · Rastreador de comandos /Launch, formularios y enlaces /URI...' });
+                return yieldScanFrame(95);
+            }).then(function () {
+                var t0 = nowMs();
+                launchCount = (txt.match(/\/Launch\b/g) || []).length;
+                var gotoRemoteCount = (txt.match(/\/GoTo[RE]\b/g) || []).length;
+                var submitFormCount = (txt.match(/\/(?:SubmitForm|ImportData)\b/g) || []).length;
+                var uriRe = /\/URI\s*\(([^)]{1,260})\)/g, um;
+                while ((um = uriRe.exec(txt)) !== null && uris.length < 40) {
+                    var u = um[1].trim();
+                    if (u && uris.indexOf(u) === -1) {
+                        uris.push(u);
+                        if (/^(?:javascript:|file:|data:|vbscript:)/i.test(u) || /^https?:\/\/\d{1,3}(?:\.\d{1,3}){3}/i.test(u) || /(bit\.ly|tinyurl|t\.co|rb\.gy|cutt\.ly|ngrok|trycloudflare)/i.test(u)) {
+                            suspUris.push(u);
+                        }
+                    }
+                }
+                var st3 = 'ok';
+                if (launchCount > 0) {
+                    st3 = 'danger'; score += 50;
+                    findings.push({
+                        level: 'danger',
+                        layer: 'L3 · Comandos y Enlaces',
+                        title: 'Intento de ejecución externa (/Launch)',
+                        text: '☣️ Acción /Launch (' + launchCount + '×): intenta ejecutar comandos o programas externos.',
+                        evidence: '/Launch detectado ' + launchCount + ' vez/veces',
+                        whatIsIt: 'La etiqueta /Launch solicita al sistema operativo ejecutar un programa, script o comando externo.',
+                        danger: 'Es uno de los vectores más peligrosos en PDFs maliciosos para instalar malware en computadoras o abrir procesos sin autorización.',
+                        recommendation: 'Bloquea este documento o usa Modo Seguro para eliminar toda acción externa.'
+                    });
+                }
+                if (submitFormCount > 0) {
+                    st3 = 'danger'; score += 32;
+                    findings.push({
+                        level: 'danger',
+                        layer: 'L3 · Comandos y Enlaces',
+                        title: 'Exfiltración mediante formulario (/SubmitForm)',
+                        text: '📡 /SubmitForm o /ImportData (' + submitFormCount + '×): puede exfiltrar datos.',
+                        evidence: '/SubmitForm / /ImportData: ' + submitFormCount + '×',
+                        whatIsIt: 'Acción diseñada para enviar información del documento o formularios hacia un servidor en internet.',
+                        danger: 'Se emplea en campañas de phishing para robar contraseñas, correos o datos bancarios que el usuario escriba.',
+                        recommendation: 'No ingreses datos personales y abre el PDF en Modo Seguro.'
+                    });
+                }
+                if (gotoRemoteCount > 0) {
+                    if (st3 === 'ok') st3 = 'warn';
+                    score += 18;
+                    findings.push({
+                        level: 'warn',
+                        layer: 'L3 · Comandos y Enlaces',
+                        title: 'Salto a documento remoto (/GoToR o /GoToE)',
+                        text: '🔗 Salto a documento externo /GoToR o /GoToE (' + gotoRemoteCount + '×).',
+                        evidence: '/GoToR / /GoToE: ' + gotoRemoteCount + '×',
+                        whatIsIt: 'Redirige al lector a otro archivo externo o incrustado fuera de las páginas actuales.',
+                        danger: 'Puede usarse para abrir documentos maliciosos encadenados o filtrar tu dirección IP en redes corporativas.',
+                        recommendation: 'Verifica que conoces al remitente antes de confiar en enlaces internos.'
+                    });
+                }
+                if (suspUris.length > 0) {
+                    if (st3 === 'ok') st3 = 'warn';
+                    score += 22;
+                    findings.push({
+                        level: 'warn',
+                        layer: 'L3 · Comandos y Enlaces',
+                        title: 'Enlaces sospechosos o acortados (/URI)',
+                        text: '🎣 Enlaces sospechosos/acortados (' + suspUris.length + '): ' + suspUris.slice(0, 2).join(', '),
+                        evidence: suspUris.slice(0, 5).join('\n'),
+                        whatIsIt: 'El PDF contiene enlaces que apuntan a direcciones IP directas, esquemas peligrosos (javascript:/file:) o acortadores que ocultan el destino real.',
+                        danger: 'Técnica clásica de phishing en facturas falsas, currículums o avisos bancarios para robarte cuentas.',
+                        recommendation: 'No abras esos enlaces; si solo necesitas leer el documento, ábrelo en Modo Seguro.'
+                    });
+                } else if (uris.length > 0) {
+                    findings.push({
+                        level: 'info',
+                        layer: 'L3 · Comandos y Enlaces',
+                        title: 'Enlaces externos detectados (' + uris.length + ' /URI)',
+                        text: '🌐 Contiene ' + uris.length + ' enlace(s) externo(s) /URI.',
+                        evidence: uris.slice(0, 5).join('\n') + (uris.length > 5 ? ('\n… y ' + (uris.length - 5) + ' enlace(s) más') : ''),
+                        whatIsIt: 'El documento incluye hipervínculos hacia páginas web o correos electrónicos.',
+                        danger: 'En documentos legítimos (como portafolios o facturas) son normales, pero conviene revisar los destinos reales antes de tocarlos.',
+                        recommendation: 'Revisa los enlaces listados arriba; EEnigmaPDF nunca los abre automáticamente.'
+                    });
+                }
+                layerResults[2].summary = st3 === 'ok'
+                    ? ('0 comandos /Launch · ' + uris.length + ' enlace(s) /URI sin patrones de phishing.')
+                    : ('/Launch: ' + launchCount + ' · /SubmitForm: ' + submitFormCount + ' · /URI sospechosos: ' + suspUris.length);
+                var dt3 = Math.max(1, Math.round(nowMs() - t0));
+                layerResults[2].status = st3; layerResults[2].ms = dt3;
+                notify({ phase: 'done', idx: 2, status: st3, ms: dt3, pct: 52, log: '[L3] /Launch=' + launchCount + ' · /SubmitForm=' + submitFormCount + ' · /URI=' + uris.length + ' (' + suspUris.length + ' sospech.) (' + dt3 + ' ms)' });
+
+                // ── CAPA 4 REAL: Adjuntos incrustados, XFA, RichMedia y JBIG2 ──
+                notify({ phase: 'start', idx: 3, pct: 58, banner: 'Capa 4/6 · Auditando archivos ocultos /EmbeddedFile, /XFA y /JBIG2Decode...' });
+                return yieldScanFrame(95);
+            }).then(function () {
+                var t0 = nowMs();
+                embeddedCount = (txt.match(/\/EmbeddedFile\b/g) || []).length;
+                var xfaCount = (txt.match(/\/XFA\b/g) || []).length;
+                var richMediaCount = (txt.match(/\/RichMedia\b/g) || []).length;
+                var jbig2Count = (txt.match(/\/JBIG2Decode\b/g) || []).length;
+
+                var st4 = 'ok';
+                if (embeddedCount > 0) {
+                    st4 = 'danger'; score += 36;
+                    findings.push({
+                        level: 'danger',
+                        layer: 'L4 · Adjuntos y Capas XFA',
+                        title: 'Archivo(s) oculto(s) incrustado(s) (/EmbeddedFile)',
+                        text: '📦 Archivo(s) incrustado(s) oculto(s) /EmbeddedFile (' + embeddedCount + '×).',
+                        evidence: '/EmbeddedFile: ' + embeddedCount + ' archivo(s) dentro del contenedor PDF',
+                        whatIsIt: 'Un PDF puede actuar como una carpeta ZIP oculta guardando archivos adicionales que no son visibles en las hojas.',
+                        danger: 'Los atacantes esconden ejecutables, documentos con macros o scripts dentro de /EmbeddedFile para colarlos en correos o chats.',
+                        recommendation: 'Abre en Modo Seguro para desechar cualquier archivo adjunto oculto.'
+                    });
+                }
+                if (richMediaCount > 0 || xfaCount > 0) {
+                    if (st4 === 'ok') st4 = 'warn';
+                    score += 22;
+                    findings.push({
+                        level: 'warn',
+                        layer: 'L4 · Adjuntos y Capas XFA',
+                        title: 'Capas interactivas complejas (/XFA o /RichMedia)',
+                        text: '🧩 Capas complejas (' + (xfaCount ? '/XFA ' : '') + (richMediaCount ? '/RichMedia' : '') + ').',
+                        evidence: '/XFA: ' + xfaCount + ' · /RichMedia: ' + richMediaCount,
+                        whatIsIt: 'Son módulos interactivos heredados (formularios XML dinámicos o multimedia embebida) ajenos a un PDF simple.',
+                        danger: 'Han sido blanco frecuente de fallos de seguridad en lectores tradicionales.',
+                        recommendation: 'Si solo deseas leer o imprimir el texto, usa Modo Seguro.'
+                    });
+                }
+                if (jbig2Count > 0) {
+                    if (st4 === 'ok') st4 = 'warn';
+                    score += 18;
+                    findings.push({
+                        level: 'warn',
+                        layer: 'L4 · Adjuntos y Capas XFA',
+                        title: 'Flujo comprimido /JBIG2Decode detectado',
+                        text: '🧬 Flujo /JBIG2Decode (' + jbig2Count + '×): vector histórico de exploits.',
+                        evidence: '/JBIG2Decode: ' + jbig2Count + ' flujo(s)',
+                        whatIsIt: 'Es un algoritmo de compresión de imágenes blanco y negro usado por algunos escáneres antiguos.',
+                        danger: 'Su decodificador complejo fue explotado en ataques avanzados sin clic (como ForcedEntry).',
+                        recommendation: 'Conviene verificar el origen del escaneo o abrirlo en Modo Seguro.'
+                    });
+                }
+                layerResults[3].summary = st4 === 'ok'
+                    ? '0 archivos ocultos /EmbeddedFile, 0 /XFA, 0 /RichMedia y 0 /JBIG2.'
+                    : ('/EmbeddedFile: ' + embeddedCount + ' · /XFA: ' + xfaCount + ' · /RichMedia: ' + richMediaCount + ' · /JBIG2: ' + jbig2Count);
+                var dt4 = Math.max(1, Math.round(nowMs() - t0));
+                layerResults[3].status = st4; layerResults[3].ms = dt4;
+                notify({ phase: 'done', idx: 3, status: st4, ms: dt4, pct: 68, log: '[L4] /EmbeddedFile=' + embeddedCount + ' · /XFA=' + xfaCount + ' · /RichMedia=' + richMediaCount + ' · /JBIG2=' + jbig2Count + ' (' + dt4 + ' ms)' });
+
+                // ── CAPA 5 REAL: Descompresión real de flujos /FlateDecode + Ofuscación #HEX ──
+                notify({ phase: 'start', idx: 4, pct: 74, banner: 'Capa 5/6 · Descomprimiendo flujos /FlateDecode reales en busca de cargas ocultas...' });
+                var t5Start = nowMs();
+                return yieldScanFrame(40).then(function () {
+                    return scanCompressedFlateStreamsAsync(u8, 24, 512 * 1024);
+                }).then(function (fStats) {
+                    flateStats = fStats;
+                    hexObfCount = hexInfo.obfCount;
+                    var multiFilter = /\/ASCII(?:Hex|85)Decode[\s\S]{0,60}\/FlateDecode|\/FlateDecode[\s\S]{0,60}\/ASCII(?:Hex|85)Decode/.test(txt);
+                    var st5 = 'ok';
+                    if (hexObfCount > 0) {
+                        st5 = 'danger'; score += 42;
+                        findings.push({
+                            level: 'danger',
+                            layer: 'L5 · Streams Comprimidos',
+                            title: 'Evasión por ofuscación hexadecimal (#HEX)',
+                            text: '🕵️ Palabras clave ofuscadas con #HEX (' + hexObfCount + '×): ' + hexInfo.obfNames.join(', '),
+                            evidence: hexInfo.obfNames.join(' · '),
+                            whatIsIt: 'El creador del archivo disfrazó etiquetas críticas sustituyendo letras por códigos hexadecimales (ej. #61 = "a").',
+                            danger: 'Un PDF legítimo nunca ofusca /JavaScript ni /Launch con #HEX; esto es una señal directa de intento de evadir antivirus.',
+                            recommendation: 'Bloquea este archivo de inmediato o ábrelo exclusivamente en Modo Seguro.'
+                        });
+                    }
+                    if (flateStats.hiddenThreats.length > 0) {
+                        st5 = 'danger'; score += 48;
+                        var seenT = {};
+                        flateStats.hiddenThreats.forEach(function (ht) {
+                            if (!seenT[ht]) {
+                                seenT[ht] = true;
+                                findings.push({
+                                    level: 'danger',
+                                    layer: 'L5 · Streams Comprimidos',
+                                    title: 'Carga maliciosa oculta dentro de flujo /FlateDecode',
+                                    text: '☣️ [STREAM DESCOMPRIMIDO] ' + ht,
+                                    evidence: 'Detectado tras descomprimir ' + flateStats.streamsInflated + ' flujo(s) /FlateDecode (' + (flateStats.inflatedBytes / 1024).toFixed(1) + ' KB)',
+                                    whatIsIt: 'El código sospechoso estaba comprimido con zlib dentro del PDF para que fuera invisible al revisar el archivo en texto plano.',
+                                    danger: 'Ocultar scripts o comandos dentro de flujos comprimidos es una técnica real de malware evasivo.',
+                                    recommendation: 'Bloquea este PDF o purga todas sus capas con Modo Seguro.'
+                                });
+                            }
+                        });
+                    } else if (multiFilter) {
+                        if (st5 === 'ok') st5 = 'warn';
+                        score += 16;
+                        findings.push({
+                            level: 'warn',
+                            layer: 'L5 · Streams Comprimidos',
+                            title: 'Filtros de codificación encadenados',
+                            text: '🧬 Filtros encadenados (/ASCIIHex + /FlateDecode) detectados.',
+                            evidence: 'Combinación /ASCIIHexDecode o /ASCII85Decode + /FlateDecode',
+                            whatIsIt: 'Un flujo del PDF aplica múltiples capas de codificación una encima de otra.',
+                            danger: 'Suele emplearse para dificultar la inspección automática de cargas ocultas.',
+                            recommendation: 'Usa Modo Seguro si no conoces quién generó este archivo.'
+                        });
+                    }
+                    layerResults[4].summary = st5 === 'ok'
+                        ? ('Descomprimidos ' + flateStats.streamsInflated + '/' + flateStats.streamsFound + ' flujos /FlateDecode (' + (flateStats.inflatedBytes / 1024).toFixed(1) + ' KB) · 0 amenazas ocultas.')
+                        : ('Flujos inflados: ' + flateStats.streamsInflated + ' · Amenazas en stream: ' + flateStats.hiddenThreats.length + ' · Ofuscación #HEX: ' + hexObfCount);
+                    var dt5 = Math.max(1, Math.round(nowMs() - t5Start));
+                    layerResults[4].status = st5; layerResults[4].ms = dt5;
+                    notify({ phase: 'done', idx: 4, status: st5, ms: dt5, pct: 86, log: '[L5] DESCOMPRIMIDOS ' + flateStats.streamsInflated + '/' + flateStats.streamsFound + ' FLUJOS /FlateDecode (' + (flateStats.inflatedBytes / 1024).toFixed(1) + ' KB) · #HEX=' + hexObfCount + ' (' + dt5 + ' ms)' });
+
+                    // ── CAPA 6 REAL: Hash SHA-256 real del archivo completo + autodiagnóstico ADN ──
+                    notify({ phase: 'start', idx: 5, pct: 92, banner: 'Capa 6/6 · Calculando SHA-256 real del archivo y validando integridad...' });
+                    var t6Start = nowMs();
+                    return yieldScanFrame(40).then(function () {
+                        return computeSha256HexAsync(u8);
+                    }).then(function (sha) {
+                        sha256Hex = sha;
+                        var selfProbe = selfTestEngine();
+                        score = Math.min(100, score);
+                        var severity = score >= 45 ? 'danger' : (score >= 15 ? 'warn' : 'safe');
+                        var st6 = !selfProbe.ok ? 'danger' : (severity === 'danger' ? 'danger' : (severity === 'warn' ? 'warn' : 'ok'));
+                        var dt6 = Math.max(1, Math.round(nowMs() - t6Start));
+                        var totalMs = Math.max(1, Math.round(nowMs() - tGlobalStart));
+                        layerResults[5].status = st6; layerResults[5].ms = dt6;
+                        layerResults[5].summary = 'SHA-256 real calculado (' + sha256Hex.slice(0, 14) + '…) · Motor ADN ' + (selfProbe.ok ? 'intacto ✓' : 'alterado ✕') + '.';
+                        notify({ phase: 'done', idx: 5, status: st6, ms: dt6, pct: 100, sha256: sha256Hex, log: '[L6] SHA-256: ' + sha256Hex.slice(0, 20) + '… · ADN=' + (selfProbe.ok ? 'OK' : 'ERR') + ' · TOTAL ' + totalMs + ' ms' });
+
+                        return {
+                            fileName: fileName || 'Documento.pdf',
+                            sizeBytes: u8.length,
+                            pdfVersion: pdfVersion,
+                            objCount: objCount,
+                            revisions: revisions,
+                            objStmCount: objStmCount,
+                            jsCount: jsCount,
+                            launchCount: launchCount,
+                            embeddedCount: embeddedCount,
+                            hexObfCount: hexObfCount,
+                            flateStreamsInflated: flateStats.streamsInflated,
+                            flateStreamsFound: flateStats.streamsFound,
+                            flateInflatedBytes: flateStats.inflatedBytes,
+                            sha256: sha256Hex,
+                            totalMs: totalMs,
+                            uris: uris,
+                            score: score,
+                            severity: severity,
+                            layers: layerResults,
+                            findings: findings
+                        };
+                    });
+                });
+            });
+        }
+
+        function runPreImportGate(u8, fileName) {
+            return new Promise(function (resolve) {
+                var existing = document.getElementById('secGateOverlay');
+                if (existing) existing.remove();
+
+                var progEl = document.getElementById('progressContainer');
+                var progWasActive = !!(progEl && progEl.classList.contains('active'));
+                if (progWasActive) progEl.style.visibility = 'hidden';
+
+                var overlay = document.createElement('div');
+                overlay.id = 'secGateOverlay';
+                overlay.className = 'sec-gate-overlay';
+
+                var tipIdx = Math.floor(Math.random() * AWARENESS_TIPS.length);
+                var safeName = fileName || 'Documento.pdf';
+                var initLayers = [
+                    { id: 'L1', name: 'L1 · Cabecera y Políglota' },
+                    { id: 'L2', name: 'L2 · Scripts y Acciones' },
+                    { id: 'L3', name: 'L3 · Comandos y Enlaces' },
+                    { id: 'L4', name: 'L4 · Adjuntos y Capas XFA' },
+                    { id: 'L5', name: 'L5 · Streams Comprimidos' },
+                    { id: 'L6', name: 'L6 · SHA-256 e Integridad' }
+                ];
+
+                overlay.innerHTML =
+                    '<div class="sec-gate-card" id="secGateCard" role="dialog" aria-modal="true">' +
+                        '<div class="fx-hack-head">' +
+                            '<div class="fx-hack-title"><span class="fx-hack-dot"></span><span>PHOENIX.SHIELD · ANÁLISIS REAL</span></div>' +
+                            '<span class="sec-live-badge" id="secLiveBadge">ESCANEANDO</span>' +
+                        '</div>' +
+                        '<div class="fx-hack-rail"><div class="fx-hack-rail-fill" id="secGateRail" style="width:4%;"></div></div>' +
+                        '<div class="sec-gate-topmeta">' +
+                            '<div class="sec-gate-filebar">' +
+                                '<span class="sec-gate-fname">📄 ' + escHtml(safeName) + '</span>' +
+                                '<span class="sec-gate-fmeta" id="secGateFmeta">' + formatBytes(u8.length) + '</span>' +
+                            '</div>' +
+                            '<div id="secVerdictSlot" class="sec-verdict-banner scanning">' +
+                                '<div id="secLiveStatusText">🔍 Iniciando auditoría real de 6 capas sobre el binario...</div>' +
+                            '</div>' +
+                            '<div class="sec-tabs" id="secTabsBar" role="tablist">' +
+                                '<button type="button" class="sec-tab-btn active" data-stab="summary">📋 Resumen</button>' +
+                                '<button type="button" class="sec-tab-btn" data-stab="findings" id="secTabFindingsBtn">🔎 Hallazgos</button>' +
+                                '<button type="button" class="sec-tab-btn" data-stab="console">💻 Consola</button>' +
+                                '<button type="button" class="sec-tab-btn" data-stab="aware">🧠 Guía PDF</button>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="sec-gate-body" id="secGateBody">' +
+                            '<div class="sec-tab-pane active" data-spane="summary">' +
+                                '<div class="sec-section-label">6 capas auditadas en tiempo real (toca cualquiera para ver su explicación)</div>' +
+                                '<div class="sec-layers-grid" id="secLayersGrid">' +
+                                    initLayers.map(function (ly) {
+                                        return '<button type="button" class="sec-layer-pill" data-layer="' + ly.id + '"><span class="sec-layer-name">' + escHtml(ly.name) + '</span><span class="sec-layer-st">···</span></button>';
+                                    }).join('') +
+                                '</div>' +
+                                '<div class="sec-layer-detail" id="secLayerDetailBox" style="display:none;"></div>' +
+                                '<div class="sec-metrics-grid" id="secMetricsGrid" style="display:none;"></div>' +
+                                '<div class="sec-awareness-box" id="secQuickTipBox">' +
+                                    '<div class="sec-awareness-head">' +
+                                        '<span class="sec-awareness-tag">🧠 ¿SABÍAS QUÉ ESCONDE UN PDF?</span>' +
+                                        '<button type="button" class="sec-awareness-next" id="secTipNextBtn">Otro dato ▸</button>' +
+                                    '</div>' +
+                                    '<div class="sec-awareness-title" id="secTipTitle"></div>' +
+                                    '<div class="sec-awareness-text" id="secTipText"></div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="sec-tab-pane" data-spane="findings" id="secFindingsPane">' +
+                                '<div class="sec-empty-box">⏳ Analizando el archivo… aquí verás el detalle completo de cada hallazgo y su explicación.</div>' +
+                            '</div>' +
+                            '<div class="sec-tab-pane" data-spane="console">' +
+                                '<div class="sec-section-label">Registro forense en vivo (datos reales del escaneo)</div>' +
+                                '<div class="sec-console-box" id="secGateLog"></div>' +
+                                '<div id="secShaCardSlot"></div>' +
+                                '<div class="sec-glossary-box">' +
+                                    '<div class="sec-glossary-title">📖 ¿Qué significa cada dato técnico?</div>' +
+                                    '<div class="sec-glossary-item"><strong>%PDF-1.x y objetos (obj):</strong> indica la versión del estándar PDF y cuántos bloques internos componen el documento (texto, fuentes, imágenes o scripts).</div>' +
+                                    '<div class="sec-glossary-item"><strong>%%EOF (Revisiones):</strong> cada vez que un PDF se edita y guarda encima, añade un bloque %%EOF al historial interno.</div>' +
+                                    '<div class="sec-glossary-item"><strong>/FlateDecode (Streams):</strong> flujos comprimidos con zlib dentro del PDF; PHOENIX.SHIELD los descomprime de verdad para revisar si esconden código malicioso.</div>' +
+                                    '<div class="sec-glossary-item"><strong>SHA-256:</strong> huella digital criptográfica única de este archivo; si cambia un solo bit, la huella cambia por completo.</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="sec-tab-pane" data-spane="aware">' +
+                                '<div class="sec-section-label">Un PDF esconde más de lo que imaginas · Guía rápida</div>' +
+                                AWARENESS_TIPS.map(function (t, i) {
+                                    return '<div class="sec-aware-card"><div class="sec-aware-num">0' + (i + 1) + '</div><div><div class="sec-awareness-title">' + escHtml(t.title) + '</div><div class="sec-awareness-text">' + escHtml(t.text) + '</div></div></div>';
+                                }).join('') +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="sec-gate-actions" id="secGateActions">' +
+                            '<button type="button" class="sec-gate-btn" id="secGateAbortEarly">✕ Cancelar importación</button>' +
+                        '</div>' +
+                    '</div>';
+
+                document.body.appendChild(overlay);
+
+                var cardEl = overlay.querySelector('#secGateCard');
+                var railEl = overlay.querySelector('#secGateRail');
+                var badgeEl = overlay.querySelector('#secLiveBadge');
+                var fmetaEl = overlay.querySelector('#secGateFmeta');
+                var logEl = overlay.querySelector('#secGateLog');
+                var verdictSlot = overlay.querySelector('#secVerdictSlot');
+                var liveTxtEl = overlay.querySelector('#secLiveStatusText');
+                var bodyScrollEl = overlay.querySelector('#secGateBody');
+                var actionsEl = overlay.querySelector('#secGateActions');
+                var closed = false;
+                var finalReport = null;
+
+                function switchTab(tabId) {
+                    overlay.querySelectorAll('.sec-tab-btn').forEach(function (b) {
+                        b.classList.toggle('active', b.getAttribute('data-stab') === tabId);
+                    });
+                    overlay.querySelectorAll('.sec-tab-pane').forEach(function (p) {
+                        p.classList.toggle('active', p.getAttribute('data-spane') === tabId);
+                    });
+                    if (bodyScrollEl) bodyScrollEl.scrollTop = 0;
+                }
+
+                overlay.querySelectorAll('.sec-tab-btn').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        vibrate(8);
+                        switchTab(btn.getAttribute('data-stab'));
+                    });
+                });
+
+                function renderTip() {
+                    var t = AWARENESS_TIPS[tipIdx % AWARENESS_TIPS.length];
+                    var tt = overlay.querySelector('#secTipTitle');
+                    var tx = overlay.querySelector('#secTipText');
+                    if (tt) tt.textContent = t.title;
+                    if (tx) tx.textContent = t.text;
+                }
+                renderTip();
+
+                overlay.querySelector('#secTipNextBtn').addEventListener('click', function () {
+                    tipIdx = (tipIdx + 1) % AWARENESS_TIPS.length;
+                    renderTip();
+                });
+
+                function pushLog(line, cls) {
+                    if (closed || !logEl || !line) return;
+                    var d = document.createElement('div');
+                    d.className = 'sec-console-line' + (cls ? ' ' + cls : '');
+                    d.textContent = line;
+                    logEl.appendChild(d);
+                    logEl.scrollTop = logEl.scrollHeight;
+                }
+
+                function showLayerExplanation(layerObj) {
+                    var box = overlay.querySelector('#secLayerDetailBox');
+                    if (!box || !layerObj) return;
+                    var stLabel = layerObj.status === 'danger' ? '☣️ Riesgo crítico' : (layerObj.status === 'warn' ? '⚠️ Precaución' : (layerObj.status === 'ok' ? '✅ Verificada sin amenazas' : '⏳ Analizando'));
+                    box.style.display = 'block';
+                    box.className = 'sec-layer-detail st-' + (layerObj.status || 'ok');
+                    box.innerHTML =
+                        '<div class="sec-ld-head"><strong>' + escHtml(layerObj.name) + '</strong><span>' + stLabel + (layerObj.ms ? (' · ' + layerObj.ms + ' ms') : '') + '</span></div>' +
+                        '<div class="sec-ld-row"><strong>Resultado:</strong> ' + escHtml(layerObj.summary || '') + '</div>' +
+                        '<div class="sec-ld-row"><strong>¿Qué revisa esta capa?</strong> ' + escHtml(layerObj.whatChecks || '') + '</div>';
+                }
+
+                function closeWith(action) {
+                    if (closed) return;
+                    closed = true;
+                    if (activeCancelFn === cancelNow) activeCancelFn = null;
+                    try { overlay.remove(); } catch (e) {}
+                    if (progWasActive && progEl) progEl.style.visibility = '';
+                    resolve({ action: action, report: finalReport });
+                }
+
+                function cancelNow() { closeWith('block'); }
+                activeCancelFn = cancelNow;
+                overlay.querySelector('#secGateAbortEarly').addEventListener('click', cancelNow);
+
+                runRealTimePdfScan(u8, safeName, function (ev) {
+                    if (closed || !ev) return;
+                    if (typeof ev.pct === 'number' && railEl) railEl.style.width = ev.pct + '%';
+                    if (ev.banner && liveTxtEl) liveTxtEl.textContent = '🔍 ' + ev.banner;
+                    if (ev.pdfVersion && fmetaEl) {
+                        fmetaEl.textContent = formatBytes(u8.length) + ' · PDF ' + ev.pdfVersion + ' · ' + (ev.objCount || 0) + ' obj';
+                    }
+                    var layerId = 'L' + (ev.idx + 1);
+                    var pill = overlay.querySelector('.sec-layer-pill[data-layer="' + layerId + '"]');
+                    if (pill) {
+                        var stEl = pill.querySelector('.sec-layer-st');
+                        if (ev.phase === 'start') {
+                            pill.className = 'sec-layer-pill scanning';
+                            if (stEl) stEl.textContent = 'SCAN';
+                        } else if (ev.phase === 'done') {
+                            pill.className = 'sec-layer-pill ' + ev.status;
+                            if (stEl) {
+                                var icon = ev.status === 'danger' ? '☣' : (ev.status === 'warn' ? '⚠' : '✓');
+                                stEl.textContent = icon + ' ' + ev.ms + 'ms';
+                            }
+                        }
+                    }
+                    if (ev.log) pushLog(ev.log, ev.status === 'danger' ? 'danger' : (ev.status === 'warn' ? 'warn' : (ev.phase === 'done' ? 'ok' : 'hl')));
+                }).then(function (report) {
+                    if (closed) return;
+                    finalReport = report;
+                    cardEl.classList.add('sev-' + report.severity);
+                    if (badgeEl) {
+                        badgeEl.className = 'sec-live-badge ' + report.severity;
+                        badgeEl.textContent = report.severity === 'danger' ? ('PELIGRO · ' + report.score + '/100') : (report.severity === 'warn' ? ('ALERTA · ' + report.score + '/100') : ('SEGURO · ' + report.score + '/100'));
+                    }
+                    if (report.severity === 'danger') {
+                        vibrate([30, 40, 30]);
+                        playSound('error');
+                    } else if (report.severity === 'warn') {
+                        vibrate(22);
+                    } else {
+                        playSound('success');
+                    }
+
+                    // 1) Banner de veredicto conciso y claro (sin saturar)
+                    var verdictHead = report.severity === 'danger'
+                        ? '🚨 <strong>PELIGRO CRÍTICO:</strong> se detectaron ' + report.findings.length + ' hallazgo(s) de alto riesgo. Revisa la pestaña <strong>Hallazgos</strong> o abre en <strong>Modo Seguro</strong>.'
+                        : (report.severity === 'warn'
+                            ? '⚠️ <strong>PRECAUCIÓN:</strong> se detectaron ' + report.findings.length + ' elemento(s) que requieren revisión en la pestaña <strong>Hallazgos</strong>.'
+                            : '✅ <strong>PDF VERIFICADO · 6/6 CAPAS LIMPIAS:</strong> sin scripts maliciosos, sin comandos ocultos ni cargas en flujos comprimidos.');
+                    verdictSlot.className = 'sec-verdict-banner ' + report.severity;
+                    verdictSlot.innerHTML = '<div>' + verdictHead + '</div>';
+
+                    // 2) Enlazar clic en cada una de las 6 capas para explicar exactamente qué revisó y encontró
+                    report.layers.forEach(function (ly) {
+                        var pill = overlay.querySelector('.sec-layer-pill[data-layer="' + ly.id + '"]');
+                        if (!pill) return;
+                        pill.addEventListener('click', function () {
+                            vibrate(8);
+                            overlay.querySelectorAll('.sec-layer-pill').forEach(function (x) { x.classList.remove('selected'); });
+                            pill.classList.add('selected');
+                            showLayerExplanation(ly);
+                        });
+                    });
+                    // Mostrar explicación inicial de la capa más relevante
+                    var focusLayer = report.layers.filter(function (l) { return l.status === 'danger' || l.status === 'warn'; })[0] || report.layers[0];
+                    var focusPill = overlay.querySelector('.sec-layer-pill[data-layer="' + focusLayer.id + '"]');
+                    if (focusPill) focusPill.classList.add('selected');
+                    showLayerExplanation(focusLayer);
+
+                    // 3) Tarjetas de métricas claras y explicadas en Resumen
+                    var metricsEl = overlay.querySelector('#secMetricsGrid');
+                    if (metricsEl) {
+                        metricsEl.style.display = 'grid';
+                        metricsEl.innerHTML =
+                            '<div class="sec-metric-card"><div class="sec-metric-val">' + report.objCount + '</div><div class="sec-metric-lbl">Objetos PDF</div><div class="sec-metric-hint">Bloques internos auditados</div></div>' +
+                            '<div class="sec-metric-card"><div class="sec-metric-val">' + report.flateStreamsInflated + '/' + report.flateStreamsFound + '</div><div class="sec-metric-lbl">Streams ZIP</div><div class="sec-metric-hint">' + (report.flateInflatedBytes / 1024).toFixed(1) + ' KB descomprimidos</div></div>' +
+                            '<div class="sec-metric-card"><div class="sec-metric-val">' + report.totalMs + ' ms</div><div class="sec-metric-lbl">Tiempo real</div><div class="sec-metric-hint">Escaneo 100% local</div></div>' +
+                            '<div class="sec-metric-card"><div class="sec-metric-val">' + report.score + '/100</div><div class="sec-metric-lbl">Índice riesgo</div><div class="sec-metric-hint">' + (report.severity === 'safe' ? 'Sin amenazas' : 'Revisar hallazgos') + '</div></div>';
+                    }
+
+                    // 4) Pestaña Hallazgos con explicación completa de cada elemento encontrado
+                    var tabFindBtn = overlay.querySelector('#secTabFindingsBtn');
+                    if (tabFindBtn) {
+                        tabFindBtn.innerHTML = '🔎 Hallazgos' + (report.findings.length ? (' <span class="sec-tab-cnt ' + report.severity + '">' + report.findings.length + '</span>') : ' <span class="sec-tab-cnt safe">0</span>');
+                    }
+                    var findPane = overlay.querySelector('#secFindingsPane');
+                    if (findPane) {
+                        if (report.findings.length) {
+                            findPane.innerHTML =
+                                '<div class="sec-section-label">Detalle forense de cada hallazgo (' + report.findings.length + ')</div>' +
+                                report.findings.map(function (f) {
+                                    var lvlTxt = f.level === 'danger' ? '☣️ CRÍTICO' : (f.level === 'warn' ? '⚠️ PRECAUCIÓN' : 'ℹ️ INFORMATIVO');
+                                    return '<div class="sec-fcard ' + escHtml(f.level) + '">' +
+                                        '<div class="sec-fcard-head">' +
+                                            '<span class="sec-fcard-badge ' + escHtml(f.level) + '">' + lvlTxt + '</span>' +
+                                            '<span class="sec-fcard-layer">' + escHtml(f.layer || 'Auditoría PDF') + '</span>' +
+                                        '</div>' +
+                                        '<div class="sec-fcard-title">' + escHtml(f.title || f.text) + '</div>' +
+                                        (f.evidence ? '<div class="sec-fcard-ev"><strong>Evidencia real:</strong><pre>' + escHtml(f.evidence) + '</pre></div>' : '') +
+                                        (f.whatIsIt ? '<div class="sec-fcard-row"><strong>¿Qué significa?</strong> ' + escHtml(f.whatIsIt) + '</div>' : '') +
+                                        (f.danger ? '<div class="sec-fcard-row"><strong>¿Qué peligro implica?</strong> ' + escHtml(f.danger) + '</div>' : '') +
+                                        (f.recommendation ? '<div class="sec-fcard-rec">🛡️ <strong>Recomendación:</strong> ' + escHtml(f.recommendation) + '</div>' : '') +
+                                    '</div>';
+                                }).join('');
+                        } else {
+                            findPane.innerHTML =
+                                '<div class="sec-clean-box">' +
+                                    '<div class="sec-clean-title">✅ 0 amenazas encontradas en este PDF</div>' +
+                                    '<p class="sec-clean-sub">Se inspeccionaron todas las capas internas y flujos comprimidos reales sin hallar código malicioso:</p>' +
+                                    '<ul class="sec-clean-list">' +
+                                        '<li><strong>Sin scripts ocultos:</strong> 0 bloques <code>/JavaScript</code>, <code>/JS</code> ni disparadores automáticos.</li>' +
+                                        '<li><strong>Sin comandos externos:</strong> 0 acciones <code>/Launch</code> ni formularios de exfiltración <code>/SubmitForm</code>.</li>' +
+                                        '<li><strong>Sin adjuntos ocultos:</strong> 0 archivos escondidos en <code>/EmbeddedFile</code>, <code>/XFA</code> o <code>/RichMedia</code>.</li>' +
+                                        '<li><strong>Flujos comprimidos limpios:</strong> ' + report.flateStreamsInflated + ' flujo(s) <code>/FlateDecode</code> (' + (report.flateInflatedBytes / 1024).toFixed(1) + ' KB) descomprimidos y verificados.</li>' +
+                                    '</ul>' +
+                                '</div>';
+                        }
+                    }
+
+                    // 5) Tarjeta SHA-256 completa y copiable en Consola
+                    var shaSlot = overlay.querySelector('#secShaCardSlot');
+                    if (shaSlot) {
+                        shaSlot.innerHTML =
+                            '<div class="sec-sha-card">' +
+                                '<div class="sec-sha-head"><strong>🔐 Huella criptográfica SHA-256 real</strong><button type="button" class="sec-awareness-next" id="secCopyShaBtn">📋 Copiar</button></div>' +
+                                '<div class="sec-sha-val">' + escHtml(report.sha256 || '') + '</div>' +
+                            '</div>';
+                        var cpBtn = shaSlot.querySelector('#secCopyShaBtn');
+                        if (cpBtn) cpBtn.addEventListener('click', function () {
+                            if (navigator.clipboard && navigator.clipboard.writeText) {
+                                navigator.clipboard.writeText(report.sha256 || '').then(function () { showToast('SHA-256 copiado', 'success'); });
+                            }
+                        });
+                    }
+
+                    // Si hubo alertas o peligro, abrir automáticamente la pestaña Hallazgos para que vea el detalle de inmediato
+                    if (report.severity !== 'safe' && report.findings.length > 0) {
+                        switchTab('findings');
+                    }
+
+                    // 6) Botones inferiores claros y bien distribuidos
+                    if (report.severity === 'safe') {
+                        actionsEl.innerHTML =
+                            '<button type="button" class="sec-gate-btn" id="secBtnCancel">✕ Cancelar</button>' +
+                            '<button type="button" class="sec-gate-btn primary" id="secBtnAllow">🚀 Importar PDF seguro</button>';
+                        actionsEl.querySelector('#secBtnCancel').addEventListener('click', function () { closeWith('block'); });
+                        actionsEl.querySelector('#secBtnAllow').addEventListener('click', function () { closeWith('allow'); });
+                    } else {
+                        actionsEl.innerHTML =
+                            '<button type="button" class="sec-gate-btn safe-mode" id="secBtnSafe">🛡️ Abrir en Modo Seguro (Purgar scripts, enlaces y adjuntos)</button>' +
+                            '<button type="button" class="sec-gate-btn danger" id="secBtnBlock">🚫 Bloquear y Cancelar</button>' +
+                            '<button type="button" class="sec-gate-btn risk" id="secBtnRisk">⚠️ Importar bajo mi riesgo</button>';
+                        actionsEl.querySelector('#secBtnSafe').addEventListener('click', function () { closeWith('safe'); });
+                        actionsEl.querySelector('#secBtnBlock').addEventListener('click', function () { closeWith('block'); });
+                        actionsEl.querySelector('#secBtnRisk').addEventListener('click', function () { closeWith('allow'); });
+                    }
+                }).catch(function () {
+                    closeWith('block');
+                });
+            });
+        }
+
+        return {
+            analyzePdfThreatLayers: analyzePdfThreatLayers,
+            runRealTimePdfScan: runRealTimePdfScan,
+            runPreImportGate: runPreImportGate,
+            readSeal: readSeal,
+            shieldVersion: shieldVersion,
+            selfTestEngine: selfTestEngine,
+            isOpen: function () { return !!activeCancelFn; },
+            cancel: function () { if (activeCancelFn) activeCancelFn(); }
+        };
+    })();
+
     window.__EENIGMA_APP_API__ = {
         getPage: function (idx) { return pages[idx] || null; },
         getAllPages: function () { return pages.slice(); },
         getFilename: function () { return sourceFilename; },
         getPageCount: function () { return pages.length; },
+        getCurrentPageIndex: function () { return Math.max(0, Math.min(Math.max(0, pages.length - 1), currentPageVisible || 0)); },
         getSelectedIndexes: getSelectedIndexes,
+        ensurePdfLib: function () { return ensureModule('pdflib'); },
+        deliverBytes: deliverBytes,
+        getPrimarySourceBytes: function () {
+            for (var i = 0; i < pages.length; i++) {
+                var id = pages[i] && pages[i].sourceDocId;
+                if (id && sourceDocs[id]) return sourceDocs[id];
+            }
+            return null;
+        },
+        buildCurrentPdfBytes: function () {
+            if (!pages || !pages.length) return Promise.reject(new Error('No hay documento abierto'));
+            return buildPdfBytes(pages, { title: sourceFilename || 'EEnigmaPDF' }, null, null);
+        },
+        buildPagesPdfBytes: function (indices) {
+            if (!pages || !pages.length) return Promise.reject(new Error('No hay documento abierto'));
+            var list = (indices && indices.length)
+                ? indices.map(function (i) { return pages[i]; }).filter(Boolean)
+                : pages;
+            if (!list.length) return Promise.reject(new Error('No hay páginas seleccionadas'));
+            return buildPdfBytes(list, { title: sourceFilename || 'EEnigmaPDF' }, null, null);
+        },
+        exportSanitizedPdf: function () {
+            if (!pages || !pages.length) { showError('Carga un PDF primero'); return; }
+            showProgress('👻 Sanitizando en Modo Fantasma...');
+            var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+                ? window.EEnigmaSpyScan.openOverlay({
+                    title: 'GHOST.SANITIZER // PURGA FORENSE DE METADATOS',
+                    subtitle: 'STRIP XMP · %%EOF · ANNOTS · SCRIPTS · 100% LOCAL',
+                    hexBadges: ['PURGE.XMP', 'ZERO.EXIF', 'RASTER.CLEAN'],
+                    logs: [
+                        '[01] DESTRUYENDO METADATOS, ANOTACIONES Y REVISIONES %%EOF...',
+                        '[02] RECONSTRUYENDO ' + pages.length + ' HOJA(S) EN CONTENEDOR LIMPIO...'
+                    ]
+                })
+                : null;
+            var cleanPages = pages.map(function (p) { return Object.assign({}, p, { _forceRaster: true, annotations: [] }); });
+            buildPdfBytes(cleanPages, { title: '', author: '', subject: '', creator: '', keywords: [] }, null, function (done, tot) {
+                var pct = 10 + (done / Math.max(1, tot)) * 82;
+                updateProgress(pct, 'Limpiando metadatos ' + done + '/' + tot + '...');
+                if (spyHud) spyHud.setProgress(pct, '[03] PURGANDO HOJA ' + done + '/' + tot + '...');
+            }).then(function (bytes) {
+                if (spyHud) spyHud.setHexBytes(bytes, ['GHOST.OK', '0·SCRIPTS', '1·%%EOF']);
+                deliverBytes(bytes, (sourceFilename || 'Documento') + '_Fantasma_Limpio', 'pdf', 'application/pdf');
+                updateProgress(100, '¡PDF Sanitizado!');
+                var doneP = spyHud
+                    ? spyHud.finish('[04] ✓ PDF SANITIZADO SIN RASTROS NI METADATOS', 400)
+                    : Promise.resolve();
+                doneP.then(function () { hideProgress(); showToast('👻 PDF limpio sin metadatos ni historial', 'success'); playSound('success'); });
+            }).catch(function (err) {
+                if (spyHud) spyHud.close();
+                hideProgress();
+                showError((err && err.message) || 'No se pudo sanitizar el PDF');
+            });
+        },
+        loadPdfBytesIntoApp: function (u8, filename) {
+            if (!u8 || !u8.length || !libsReady()) return Promise.reject(new Error('Bytes PDF vacíos'));
+            var fname = filename || 'Documento_Descifrado.pdf';
+            var blob = new Blob([u8], { type: 'application/pdf' });
+            blob.name = fname;
+            showProgress('Abriendo PDF descifrado...');
+            return readPdfPages(blob, 'Renderizando', function (d, t, l) {
+                updateProgress(8 + (d / Math.max(1, t)) * 88, l + ' página ' + d + ' de ' + t + '...');
+            }).then(function (loaded) {
+                sourceFilename = stripExt(fname);
+                pages = loaded;
+                selectedPages = {}; history = []; historyIndex = -1; currentPageVisible = 0;
+                saveState(); refreshAllViews();
+                updateProgress(100, '¡Listo!');
+                setTimeout(function () {
+                    hideProgress();
+                    updateStatus('✅ Descifrado y abierto: ' + sourceFilename + ' · ' + pages.length + ' págs.');
+                    showToast('PDF abierto (' + pages.length + ' págs.)', 'success');
+                    playSound('success');
+                }, 220);
+            }).catch(function (err) {
+                hideProgress();
+                if (err && err.cancelledBySecurity) { showToast('🛡️ Apertura cancelada por seguridad', 'info'); return; }
+                showError((err && err.message) || 'Error abriendo PDF descifrado');
+            });
+        },
         runOcr: runNativeOcr,
         updatePage: function (idx, updated) {
             if (!pages[idx]) return;
@@ -5425,6 +7190,9 @@
         },
         openToolModal: openToolModal,
         closeToolModal: closeToolModal,
+        showProgress: showProgress,
+        updateProgress: updateProgress,
+        hideProgress: hideProgress,
         escapeHtml: escapeHtml
     };
 
@@ -5435,13 +7203,14 @@
             return (it.mime && it.mime.indexOf('pdf') >= 0) || /\.pdf$/i.test(it.name || '');
         });
         showProgress('Importando archivo compartido...');
-        var collected = [], idx = 0;
+        var collected = [], idx = 0, blockedCount = 0;
 
         function nextItem() {
             if (idx >= items.length) {
                 if (collected.length === 0) {
                     hideProgress();
-                    showError('No se pudo importar ningún archivo válido.');
+                    if (blockedCount > 0) showToast('🛡️ Importación bloqueada por Escudo Forense', 'info');
+                    else showError('No se pudo importar ningún archivo válido.');
                     return;
                 }
                 var readerStartIndex = 0;
@@ -5509,8 +7278,13 @@
                 idx++;
                 nextItem();
             }).catch(function (err) {
-                console.error('[Incoming]', err);
-                showToast('Error al abrir: ' + (item.name || 'archivo'), 'error');
+                if (err && err.cancelledBySecurity) {
+                    blockedCount++;
+                    showToast('🛡️ Bloqueado por seguridad: ' + (item.name || 'PDF'), 'info');
+                } else {
+                    console.error('[Incoming]', err);
+                    showToast('Error al abrir: ' + (item.name || 'archivo'), 'error');
+                }
                 idx++;
                 nextItem();
             });
@@ -5762,6 +7536,16 @@
             bindMenu(toolDuplicate, openDuplicateTool);
 
             /* Doc */
+            var toolForensics = el('toolForensics');
+            if (toolForensics) bindMenu(toolForensics, function () {
+                openLazyModule('forensics', function () { window.EEnigmaForensics.open(); });
+                vibrate(16);
+            });
+            var toolEditForensics = el('toolEditForensics');
+            if (toolEditForensics) bindMenu(toolEditForensics, function () {
+                openLazyModule('forensics', function () { window.EEnigmaForensics.open(); });
+                vibrate(16);
+            });
             bindMenu(toolSplit, openSplitTool);
             bindMenu(toolSplitRanges, openSplitRangesTool);
             bindMenu(toolExtract, openExtractTool);

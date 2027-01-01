@@ -616,6 +616,7 @@
                 var blob = new Blob([pdfBytes], { type: 'application/pdf' });
                 var url = URL.createObjectURL(blob);
                 window.open(url, '_blank');
+                setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
                 toast('PDF de impresión generado', 'success');
             }
         }).catch(function (err) {

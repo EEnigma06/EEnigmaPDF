@@ -490,20 +490,53 @@
         var dataUrl = src.toDataURL('image/jpeg', 0.92);
         var prevHtml = dom.btnOcr ? dom.btnOcr.innerHTML : '';
         if (dom.btnOcr) { dom.btnOcr.disabled = true; dom.btnOcr.innerHTML = '<span>Leyendo...</span>'; }
+        var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+            ? window.EEnigmaSpyScan.openOverlay({
+                title: 'LENS.OCR // DECODIFICADOR ÓPTICO EN VIVO',
+                subtitle: 'ESCÁNER IA · ML KIT NEURAL OFFLINE',
+                canvas: src,
+                tagPrefix: 'OCR',
+                logs: [
+                    '[01] CAPTURANDO HOJA ESTABILIZADA (' + src.width + '×' + src.height + ' px)...',
+                    '[02] SEGMENTANDO LÍNEAS Y CARACTERES EN ML KIT LOCAL...',
+                    '[03] EXTRAYENDO BLOQUES DE TEXTO CON COORDENADAS...'
+                ]
+            })
+            : null;
+        if (spyHud) spyHud.setProgress(45, '[04] PROCESANDO RECONOCIMIENTO NEURAL...');
+
         ctxApi().runOcr(dataUrl).then(function (res) {
             if (dom.btnOcr) { dom.btnOcr.disabled = false; dom.btnOcr.innerHTML = prevHtml; }
             state.lastOcrBlocks = (res && res.blocks) || [];
             state.lastOcrText = (res && res.fullText) || '';
-            if (dom.ocrArea) {
-                dom.ocrArea.value = state.lastOcrText || 'No se detectó texto legible en esta hoja.';
+            if (spyHud) {
+                state.lastOcrBlocks.slice(0, 6).forEach(function (b) {
+                    spyHud.addReticle({
+                        xPct: Math.max(10, Math.min(90, (b.x + b.w * 0.5) * 100)),
+                        yPct: Math.max(10, Math.min(90, (b.y + b.h * 0.5) * 100)),
+                        wPx: Math.max(34, Math.min(110, Math.round(b.w * 300))),
+                        hPx: Math.max(16, Math.min(34, Math.round(b.h * 300))),
+                        label: 'OCR·' + String(b.text || '').trim().slice(0, 9).toUpperCase(),
+                        cls: ''
+                    });
+                });
             }
-            if (dom.ocrModal) dom.ocrModal.classList.add('active');
-            if (state.lastOcrBlocks.length > 0) {
-                toast('Detectadas ' + state.lastOcrBlocks.length + ' líneas de texto (OCR local)', 'success');
-            } else {
-                toast('No se encontró texto claro en la imagen', 'info');
-            }
+            var doneP = spyHud
+                ? spyHud.finish('[05] ✓ ' + state.lastOcrBlocks.length + ' BLOQUES DETECTADOS · TEXTO LISTO', 420)
+                : Promise.resolve();
+            doneP.then(function () {
+                if (dom.ocrArea) {
+                    dom.ocrArea.value = state.lastOcrText || 'No se detectó texto legible en esta hoja.';
+                }
+                if (dom.ocrModal) dom.ocrModal.classList.add('active');
+                if (state.lastOcrBlocks.length > 0) {
+                    toast('Detectadas ' + state.lastOcrBlocks.length + ' líneas de texto (OCR local)', 'success');
+                } else {
+                    toast('No se encontró texto claro en la imagen', 'info');
+                }
+            });
         }).catch(function (err) {
+            if (spyHud) spyHud.close();
             if (dom.btnOcr) { dom.btnOcr.disabled = false; dom.btnOcr.innerHTML = prevHtml; }
             toast('Error OCR: ' + (err && err.message ? err.message : err), 'error');
         });

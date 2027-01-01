@@ -10,10 +10,12 @@
         r.readAsDataURL(blob);
     });
 
+    const KNOWN_EXT_RE = /\.(pdf|epdf|png|jpe?g|webp|svg|json|txt)$/i;
+
     const enviar = (b64, name) => {
         if (!window.EEnigmaBridge || !b64) return false;
         let finalName = (name && String(name).trim()) ? String(name).trim() : 'EEnigmaPDF_documento.pdf';
-        if (!/\.pdf$/i.test(finalName)) finalName += '.pdf';
+        if (!KNOWN_EXT_RE.test(finalName)) finalName += '.pdf';
         EEnigmaBridge.saveBase64Pdf(b64, finalName);
         return true;
     };

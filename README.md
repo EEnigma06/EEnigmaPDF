@@ -2,7 +2,7 @@
   <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/eenigmapdf-mark.png" alt="EEnigmaPDF" width="96" />
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/eenigmapdf-wordmark.svg" alt="EEnigmaPDF - Suite Profesional de Edición PDF 100% Local para Android" height="44" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/app/src/main/assets/www/img/eenigmapdf-wordmark.svg" alt="EEnigmaPDF - Suite Profesional de Edición PDF y Forense 100% Local para Android" height="44" />
 </p>
 
 <p align="center">
@@ -51,6 +51,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Privacidad-100%25_Local-DC2626?style=for-the-badge" alt="100% Local" />
   <img src="https://img.shields.io/badge/Motor-Rust_%2B_Blood_WASM_%2B_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust + Blood WASM + Kotlin" />
+  <img src="https://img.shields.io/badge/Escudo-PHOENIX.SHIELD_6_Capas-16A34A?style=for-the-badge" alt="PHOENIX.SHIELD Antimalware 6 Capas" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
   <a href="https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111">
     <img src="https://img.shields.io/badge/VirusTotal-0%2F68_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/68 Limpio" />
@@ -64,73 +65,76 @@
 </p>
 
 <p align="center">
-  <strong>Suite profesional de edición PDF 100% local para Android, impulsada por arquitectura híbrida multinúcleo en Kotlin, Rust y Blood (WebAssembly paralelo) y PdfRenderer.</strong><br/>
+  <strong>Suite profesional de edición PDF, análisis forense y escudo antimalware 100% local para Android, impulsada por arquitectura híbrida multinúcleo en Kotlin, Rust y Blood (WebAssembly paralelo) y PdfRenderer.</strong><br/>
   Tus documentos jamás salen de tu dispositivo. Sin nube · Sin rastreadores · Sin anuncios · Sin suscripciones.
 </p>
 
 ---
 
-## 🚀 Arquitectura y Rendimiento Turbo Híbrido (v3.0.2)
+## 🚀 Arquitectura y Rendimiento Turbo Híbrido (v3.0.3)
 
-**EEnigmaPDF** combina tecnologías nativas y dos motores WebAssembly paralelos para ofrecer fluidez de escritorio directamente en tu teléfono Android, sin depender de servidores externos:
+**EEnigmaPDF** combina tecnologías nativas, dos motores WebAssembly paralelos y blindaje criptográfico/antimalware para ofrecer potencia y fluidez de escritorio directamente en tu teléfono Android, sin depender de servidores externos:
 
 | Capa del sistema | Tecnología | Función principal |
 | :--- | :--- | :--- |
-| **Motor de renderizado PDF** | **Android `PdfRenderer` (C++ / PDFium)** | Renderizado con caché LRU nativa de 24 MB y mínimo consumo de RAM. |
-| **Motor principal WASM** | **Rust → WebAssembly (`eenigma_turbo.wasm`)** | Detección de bordes Otsu + Hull convexo, homografía 8×8, filtros LUT de 256 entradas, iluminación de fondo y *unsharp mask* nativo. |
-| **Micro-módulo paralelo WASM** | **Blood → WebAssembly (`eenigma_blood.wasm`)** | Acelerador *freestanding* en paralelo: motor físico *Force-Directed* + anti-solapamiento AABB para diagramas, análisis RGBA rápido y 5.ª capa de ADN forense. |
-| **Reconocimiento de texto (OCR)** | **Google ML Kit OCR (100% offline)** | Extracción local de texto editable en documentos escaneados e imágenes sin conexión. |
+| **Motor de renderizado PDF** | **Android `PdfRenderer` (C++ / PDFium)** | Renderizado nativo con caché LRU de 24 MB y mínimo consumo de RAM. |
+| **Motor principal WASM** | **Rust → WebAssembly (`eenigma_turbo.wasm`)** | Detección de bordes Otsu + Hull convexo, homografía 8×8, filtros LUT de 256 entradas, iluminación de fondo, *unsharp mask* nativo y protección `checked_mul`. |
+| **Micro-módulo paralelo WASM** | **Blood → WebAssembly (`eenigma_blood.wasm`)** | Acelerador *freestanding* en paralelo: motor físico *Force-Directed* + anti-solapamiento AABB para diagramas, laboratorio espectral, comparador visual A/B y 5.ª capa de ADN forense. |
+| **Escudo Antimalware PDF** | **`PHOENIX.SHIELD` (6 capas en tiempo real)** | Audita cada PDF **antes** de importarlo: estructura/políglotas, `/JavaScript`/`/OpenAction`, `/Launch`/`/URI` phishing, `/EmbeddedFile`/`/XFA`/`/JBIG2Decode`, descompresión real `/FlateDecode` y huella `SHA-256` (6.ª capa de ADN forense). |
+| **Reconocimiento de texto (OCR)** | **Google ML Kit OCR (100% offline)** | Extracción local de texto editable y detección inteligente de datos sensibles en un pool dedicado de hilos sin conexión. |
 | **Exportación vectorial híbrida** | **`pdf-lib` (carga bajo demanda) + `PDF.js`** | Conserva páginas vectoriales intactas y escribe comentarios nativos `/Annots`. |
-| **Núcleo Android y red local** | **Kotlin · `ioExecutor` · `NsdManager` · `PrintManager`** | Guardado e impresión asíncronos fuera del hilo UI, apertura directa desde archivos, cámara HD y descubrimiento mDNS de impresoras Wi-Fi. |
-| **Experiencia táctil y sonora** | **HTML5 · CSS3 · JavaScript ES6+ · Web Audio API** | Arranque diferido bajo demanda, interfaz optimizada para GPUs móviles a 60 fps, memoria persistente `IndexedDB v2` deduplicada y sonidos psicoacústicos. |
+| **Núcleo Android blindado** | **Kotlin · `ioExecutor` · `ocrExecutor` · `NsdManager` · `PrintManager`** | WebView 100% offline (bloqueo HTTP/HTTPS 403 + CSP estricto), `FileProvider` acotado, `dataExtractionRules` para Android 12+, impresora LAN segura y E/S asíncrona libre de ANR. |
+| **Experiencia táctil y sonora** | **HTML5 · CSS3 (Tema Phoenix) · JS ES6+ · Web Audio API** | Tema unificado Obsidiana/Oro y Alabastro Cálido, barra de carga neuronal HUD, memoria persistente `IndexedDB v2` y sonidos psicoacústicos. |
 
 ---
 
 ## ✨ Suite Completa de Herramientas
 
+### 🛡️ Escudo Antimalware Pre-Importación (`PHOENIX.SHIELD`)
+- **Inspección real antes de abrir cualquier PDF** (desde el menú principal, gestor de archivos, botón *Compartir* de Android o bóveda descifrada).
+- **6 capas reales en tiempo real:** auditoría binaria y políglotas, scripts `/JavaScript`/`/OpenAction`/`/AA`, acciones peligrosas `/Launch`/`/SubmitForm`/`/URI`, objetos de riesgo `/EmbeddedFile`/`/XFA`/`/RichMedia`/`/JBIG2Decode`, **descompresión real de flujos `/FlateDecode`** y cálculo **WebCrypto `SHA-256`** completo.
+- **Tablero forense de 4 pestañas** (*Resumen, Hallazgos, Consola y Guía PDF*) que explica al usuario qué se detectó, qué significa, cuál es el peligro real y qué hacer, generando conciencia sobre las amenazas ocultas en archivos PDF.
+
+### 🔬 Herramientas Forenses (8 Módulos Avanzados · 100% Local)
+Accesibles tanto desde el botón dedicado en el inicio como desde **Editar → Modo Forense**, todas equipadas con **selector visual de alcance (*Todo el PDF completo* o *Páginas individuales*)** y **consola Spy-HUD de micro-análisis**:
+1. **🕵️‍♂️ Rayos X Forenses:** descubre revisiones incrementales (`%%EOF`), software creador, enlaces ocultos, scripts, texto microscópico, metadatos EXIF/GPS y sanitización limpia en **Modo Fantasma**.
+2. **🔐 Bóveda Criptográfica AES-256-GCM (`.epdf`):** cifrado real 100% local con **PBKDF2-SHA256 (150,000 rondas)**, metadatos autenticados por AAD (verificados antes de parsear), fecha de caducidad lógica y desbloqueo de PDFs con contraseña conocida.
+3. **🧬 Esteganografía LSB (Sello Fantasma):** oculta y lee firmas o mensajes invisibles en los bits menos significativos de la imagen con verificación **CRC32**.
+4. **🧩 Reconstructor de Documentos Triturados:** ordena y ensambla visualmente fragmentos escaneados para reconstruir un PDF íntegro.
+5. **⚖️ Comparador Visual Forense A/B:** compara píxel a píxel dos versiones de un documento con **Blood WASM** (verde = añadido, rojo = eliminado, ámbar = alterado).
+6. **🌈 Laboratorio Espectral (Blood WASM):** filtros forenses en tiempo real para revelar **micro-puntos amarillos de impresora (MIC)**, **rescate térmico/UV** de tinta desvanecida, **mapa ELA de anomalías** y **plano de bits LSB**.
+7. **🛡️ Censura Forense Irreversible (IA Local):** usa **ML Kit OCR offline** con clasificador inteligente de contexto que diferencia **teléfonos reales** de **años/periodos escolares o laborales**, fechas, correos, CURP, RFC, CLABE/tarjetas y montos, destruyendo de forma irreversible píxeles y texto subyacente.
+8. **🏁 Sello QR Criptográfico SHA-256:** genera y estampa un código QR verificable ligado a la huella **SHA-256 íntegra de página completa**, junto con verificador forense de autenticidad.
+
 ### 🏛️ Modo Arquitecto (Edición Estructural de PDF)
-- **Selector visual automático de páginas** al entrar desde *Editar → Modo Arquitecto* sin páginas previamente seleccionadas, con miniaturas, selección rápida (*Todas / Solo actual*) y navegación fluida `‹ / ›` entre las páginas elegidas.
-- Inspección y edición directa de **texto, imágenes (con captura instantánea de píxeles originales), parches profesionales y comentarios/anotaciones nativas (`/Annots`)** en una o varias páginas.
-- **Gestor de capas estilo Studio con arrastre táctil (`≡`):** reordena capas arrastrándolas con el dedo arriba o abajo, mueve al frente/atrás con orden Z real y activa/desactiva cualquier capa con el botón de ojo.
-- **OCR automático sin conexión** cuando detecta páginas escaneadas sin texto incrustado.
-- Herramienta **Parche Pro** (Auto-papel, Blanco, Censura negra y Resaltado) con opacidad, bordes y esquinas ajustables.
-- Funciona en capa totalmente independiente del Modo Studio para evitar conflictos entre ediciones.
+- **Selector visual automático de páginas** al entrar desde *Editar → Modo Arquitecto*, con miniaturas, selección rápida y navegación fluida `‹ / ›`.
+- Inspección y edición directa de **texto, imágenes (con captura instantánea de píxeles originales), parches profesionales y comentarios/anotaciones nativas (`/Annots`)**.
+- **Gestor de capas estilo Studio con arrastre táctil (`≡`):** reordena capas con el dedo, controla orden Z real y visibilidad individual.
+- **OCR automático sin conexión** para páginas escaneadas + herramienta **Parche Pro** (Auto-papel, Blanco, Censura negra y Resaltado).
 
 ### 🧠 Modo Diagrama Pro (Mapas Mentales y Diagramas de Flujo)
-- **Lienzo vectorial infinito a 60 fps** (Pointer Capture, guías láser magnéticas de alineación, minimapa interactivo en vivo y 6 estilos de hoja).
-- **14 formas profesionales** (Mapa Mental, Flujo ISO, Base de Datos, Documento, Subproceso, Nube, Contenedor/Grupo), **8 plantillas ejecutivas**, **6 algoritmos de auto-ordenamiento** (incluyendo el nuevo **Orgánico Físico acelerado por Blood WASM** con anti-colisiones AABB) y **generador rápido desde texto**.
-- **Selección individual o en conjunto:** marco de selección múltiple, movimiento y redimensionamiento fluido desde las **4 esquinas** tanto de un objeto como de bloques completos, además de alineación y distribución grupal.
-- **Estudio de conectores («Vincular»):** elige origen, destino, 5 tipos de ruta (*Curva, Ortogonal 90°, Codo L, Recta, Arco*), 5 tipos de puntas (*→, ↔, ●→, ◆→, —*), grosor, color sincronizado y etiquetas con vista previa en vivo.
-- **Exportación directa** a página **PDF HD (2400 px)**, **PNG HD**, **SVG vectorial** o **proyecto editable `.json`**.
+- **Lienzo vectorial infinito a 60 fps** (Pointer Capture, guías láser magnéticas Rust WASM, minimapa vivo y 6 estilos de hoja).
+- **14 formas profesionales**, **8 plantillas ejecutivas**, **6 algoritmos de auto-ordenamiento** (incluido **Orgánico Físico en Blood WASM** con anti-colisiones AABB) y **generador rápido desde texto**.
+- **Selección individual o en conjunto:** movimiento y redimensionamiento desde las **4 esquinas** para objetos individuales o grupos, más alineación y distribución.
+- **Estudio de conectores («Vincular»):** 5 rutas (*Curva, Ortogonal 90°, Codo L, Recta, Arco*), 5 puntas (*→, ↔, ●→, ◆→, —*), grosor, color y etiquetas.
+- **Exportación directa** a **PDF HD (2400 px)**, **PNG HD**, **SVG vectorial** y **proyecto editable `.eenigma.json`** (con importación blindada contra inyección).
 
 ### 📖 Visor Sofisticado de Lectura (Apertura Instantánea)
-- Al compartir o abrir un PDF directamente con EEnigmaPDF, se abre en un **visor de lectura inmersivo** con modo continuo o página individual, ventana deslizante de memoria para libros extensos, filtros visuales (*Papel, Sepia, Noche*), miniaturas, salto rápido de página, OCR/copiado, impresión Wi-Fi y botón directo **«Editar»** para entrar al estudio completo.
+- Al compartir o abrir un PDF directamente con EEnigmaPDF, se abre en un **visor de lectura inmersivo** con modo continuo o página individual, ventana deslizante de memoria, filtros (*Papel, Sepia, Noche*), miniaturas, salto rápido, OCR/copiado, impresión Wi-Fi y botón directo **«Editar»**.
 
 ### 🎨 Modo Studio Pro (Anotación y Dibujo Avanzado)
-- **Selector visual automático de páginas y navegación multipágina (`‹ / ›`)** al entrar desde *Editar → Modo Studio*, guardando automáticamente cada hoja al avanzar entre tus páginas seleccionadas.
-- **Doble búfer *offscreen* a 60/120 fps** para trazos y movimiento sin retraso + **reordenamiento táctil de capas arrastrando con el dedo (`≡`)**.
-- **Paletas profesionales ampliadas:** 18 tintas seleccionadas, 12 marcatextos neón y selector RGB libre.
-- **4 puntas reales de pluma** (*Bolígrafo, Caligrafía estilográfica, Plumón y Lápiz*) y **3 estilos de resaltador** (*Marcatextos multiply que no tapa el texto, Pincel suave y Subrayador recto automático*).
-- **Líneas, flechas y figuras avanzadas:** trazos sólidos, con guiones o puntos; flechas simples o dobles; rectángulos rectos o redondeados con relleno independiente.
-- **Redimensión desde las 4 esquinas** en todos los objetos (figuras, líneas, flechas, texto y trazos) + **zoom y desplazamiento táctil GPU fluido**.
+- **Selector visual de páginas y navegación multipágina (`‹ / ›`)**, doble búfer *offscreen* a 60/120 fps y **reordenamiento táctil de capas (`≡`)**.
+- **Paletas ampliadas:** 18 tintas, 12 marcatextos neón y RGB libre; **4 puntas reales de pluma**, **3 estilos de resaltador**, líneas, flechas, figuras avanzadas y **redimensión desde las 4 esquinas**.
 
 ### 📷 Escáner Inteligente estilo Lens (100% Local)
-- Captura directa con cámara o galería en modo de **varias hojas por lote**.
-- **Detección automática de bordes** acelerada con Rust WASM, ajuste manual de las **4 esquinas con lupa de precisión 2.5×** y enderezado real por homografía proyectiva.
-- Filtros profesionales opcionales (*Original por defecto, Mágico sin sombras, Doc B/N, Grises y Pizarra*) + **OCR instantáneo** para leer y copiar texto de la hoja escaneada.
+- Captura con cámara o galería por lote, **detección automática de bordes en Rust WASM**, ajuste de **4 esquinas con lupa 2.5×**, enderezado por homografía proyectiva, filtros profesionales y **OCR con consola Spy-HUD**.
 
-### ✍️ Firma Digital y Marca de Agua Interactivas
-- Dibuja, importa o guarda tu firma con fondo transparente; al colocarla se recorta automáticamente el margen sobrante.
-- **Colocador visual táctil en pantalla completa:** mueve libremente tu firma o marca de agua única sobre la página y ajusta su tamaño desde sus **4 esquinas** antes de aplicarla.
-
-### 🖨️ Estudio de Impresión estilo Word + Wi-Fi
-- **Descubrimiento automático de impresoras en tu red Wi-Fi** (IPP / IPPS / TCP 9100) e integración nativa con Android `PrintManager`.
-- Vista previa en tiempo real con **1, 2 o 4 páginas por hoja**, tamaño de papel (Carta, A4, Legal, A5), orientación, márgenes, color / escala de grises / B&N, copias, rangos personalizados y marcos finos.
+### ✍️ Firma Digital, Marca de Agua y 🖨️ Estudio de Impresión Wi-Fi
+- Firma transparente con auto-recorte y colocador visual táctil desde 4 esquinas.
+- Descubrimiento mDNS secuencial de impresoras en red Wi-Fi (IPP / IPPS / TCP LAN seguro) + Android `PrintManager`, vista previa 1/2/4 páginas por hoja, márgenes, color/B&N y rangos personalizados.
 
 ### 📂 Gestión Documental y Productividad
-- **Abrir y compartir directo desde tu gestor de archivos** hacia EEnigmaPDF (con opción de *Abrir como nuevo* o *Anexar al actual*).
-- **Memoria persistente local (`IndexedDB`):** conserva automáticamente tu documento y tus avances aunque cambies de aplicación.
-- **Barra rápida de historial (Deshacer / Rehacer)** en pantalla principal, aviso inteligente de guardado antes de *Limpiar todo*, numeración de páginas, recorte visual, filtros por lote, rotación libre, división individual o por rangos, extracción, compresión, metadatos y conversión **Imágenes ↔ PDF**.
+- Abrir y compartir desde Android sin congelar la interfaz (`ioExecutor`), memoria persistente local (`IndexedDB`), historial *Deshacer / Rehacer*, numeración, recorte visual, filtros por lote, rotación, división por rangos, extracción, compresión, metadatos y conversión **Imágenes ↔ PDF**.
 
 ---
 
@@ -197,20 +201,18 @@
 
 ---
 
-## 🛡️ Certificado de Seguridad y Transparencia (VirusTotal 0/68)
+## 🛡️ Seguridad, Integridad y Transparencia (SHA-256 & VirusTotal)
+
+| Versión | Archivo | Tamaño | Huella SHA-256 oficial | Estado VirusTotal |
+| :--- | :--- | :--- | :--- | :--- |
+| **`v3.0.3` (Build 303 · Actual)** | `EEnigmaPDF.apk` | `44.78 MB` | `fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310` | Pendiente de escaneo público (mismo certificado V3.0 `EEnigma06`) |
+| **`v3.0.2` (Build 302)** | `EEnigmaPDF.apk` | `44.69 MB` | `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` | ✅ **[0 / 68 Limpio en VirusTotal ↗](https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111)** |
 
 <p align="center">
   <a href="https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111">
-    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v302.svg" width="840" alt="Certificado Oficial de Seguridad VirusTotal 0/68 Limpio - EEnigmaPDF v3.0.2" />
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v302.svg" width="840" alt="Certificado Oficial de Seguridad VirusTotal 0/68 Limpio - EEnigmaPDF" />
   </a>
 </p>
-
-| Verificación oficial | Detalle |
-| :--- | :--- |
-| **Estado del análisis** | ✅ **0 / 68 motores antivirus** — *No security vendors flagged this file as malicious* |
-| **Archivo certificado** | `EEnigmaPDF.apk` (`v3.0.2` · `versionCode 302` · `44.69 MB`) |
-| **Huella SHA-256** | `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` |
-| **Reporte verificable en vivo** | **[Abrir certificado oficial en VirusTotal ↗](https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111)** |
 
 ---
 

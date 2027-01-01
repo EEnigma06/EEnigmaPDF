@@ -2035,6 +2035,20 @@
         scanStatus.textContent = '⏳ Leyendo texto (OCR 100% local · Dual WASM)...';
         renderPropsBar();
 
+        var spyHud = (window.EEnigmaSpyScan && window.EEnigmaSpyScan.openOverlay)
+            ? window.EEnigmaSpyScan.openOverlay({
+                title: 'ML.KIT OCR // RECONOCIMIENTO ÓPTICO NEURAL',
+                subtitle: 'STUDIO · RUST UNSHARP + BLOOD LUMA + ML KIT OFFLINE',
+                imageUrl: srcUrl,
+                tagPrefix: 'OCR',
+                logs: [
+                    '[01] CALIBRANDO PÁGINA ' + (targetPage + 1) + ' EN MOTOR DUAL WASM...',
+                    '[02] ANALIZANDO DENSIDAD DE TINTA Y CONTRASTE LOCAL...',
+                    '[03] EJECUTANDO RED NEURONAL ML KIT OCR 100% OFFLINE...'
+                ]
+            })
+            : null;
+
         // Pre-procesado inteligente Dual-Engine para OCR (Blood luma stats + Rust Unsharp Mask)
         var ocrPayloadUrl = srcUrl;
         if (state.baseImg && state.w > 0 && state.h > 0 && hasRust() && hasBlood()) {
@@ -2050,26 +2064,47 @@
                     if (window.EEnigmaTurbo.applyUnsharpMask(idata.data, state.w, state.h, sharpAmt, 6)) {
                         tmpCtx.putImageData(idata, 0, 0);
                         ocrPayloadUrl = tmpC.toDataURL('image/jpeg', 0.93);
+                        if (spyHud) spyHud.setProgress(48, '[04] REALCE UNSHARP RUST APLICADO (LUMA=' + lumaSt.avgLuma + ')', 'hl');
                     }
                 }
             } catch (ocrPrepErr) {}
+        } else if (spyHud) {
+            spyHud.setProgress(42, '[04] ENVIANDO MATRIZ ÓPTICA A ML KIT OFFLINE...');
         }
 
         appApi.runOcr(ocrPayloadUrl).then(function (res) {
             state.ocrBusy = false;
-            if (!modal || !modal.classList.contains('active') || state.pageIndex !== targetPage) return;
             var blocks = sortBlocksReadingOrder((res && res.blocks) || []);
-            state.scanBlocks = blocks;
-            if (pg) pg.textBlocks = blocks;
-            buildScanOverlay(true);
-            renderPropsBar();
-            if (blocks.length > 0) {
-                toast('OCR completado: ' + blocks.length + ' líneas listas para copiar', 'success');
-            } else {
-                toast('No se detectó texto legible en esta página', 'info');
+            if (spyHud) {
+                blocks.slice(0, 6).forEach(function (b) {
+                    spyHud.addReticle({
+                        xPct: Math.max(10, Math.min(90, (b.x + b.w * 0.5) * 100)),
+                        yPct: Math.max(10, Math.min(90, (b.y + b.h * 0.5) * 100)),
+                        wPx: Math.max(34, Math.min(110, Math.round(b.w * 300))),
+                        hPx: Math.max(16, Math.min(34, Math.round(b.h * 300))),
+                        label: 'TXT·' + String(b.text || '').trim().slice(0, 9).toUpperCase(),
+                        cls: ''
+                    });
+                });
             }
+            var doneP = spyHud
+                ? spyHud.finish('[05] ✓ OCR COMPLETADO · ' + blocks.length + ' LÍNEAS EXTRAÍDAS', 420)
+                : Promise.resolve();
+            doneP.then(function () {
+                if (!modal || !modal.classList.contains('active') || state.pageIndex !== targetPage) return;
+                state.scanBlocks = blocks;
+                if (pg) pg.textBlocks = blocks;
+                buildScanOverlay(true);
+                renderPropsBar();
+                if (blocks.length > 0) {
+                    toast('OCR completado: ' + blocks.length + ' líneas listas para copiar', 'success');
+                } else {
+                    toast('No se detectó texto legible en esta página', 'info');
+                }
+            });
         }).catch(function (err) {
             state.ocrBusy = false;
+            if (spyHud) spyHud.close();
             if (!modal || !modal.classList.contains('active')) return;
             scanStatus.textContent = 'Error en OCR local';
             renderPropsBar();

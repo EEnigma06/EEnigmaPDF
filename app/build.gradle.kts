@@ -22,8 +22,8 @@ android {
         applicationId = "com.eenigma06.eenigmapdf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 302          // Lanzamiento oficial v3.0.1 · Release
-        versionName = "3.0.2"
+        versionCode = 303          // Lanzamiento oficial v3.0.3 · Release
+        versionName = "3.0.3"
 
         // ── Colofón digital: la firma del artesano cifrada en el binario ──
         buildConfigField("String", "AUTHOR", "\"Edwin Eduardo Platas Gómez\"")

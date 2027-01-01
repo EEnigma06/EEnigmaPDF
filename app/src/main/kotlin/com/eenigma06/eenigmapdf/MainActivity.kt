@@ -32,6 +32,8 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -61,10 +63,12 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : AppCompatActivity() {
 
@@ -102,14 +106,17 @@ class MainActivity : AppCompatActivity() {
     private var pendingSave: Pair<String, String>? = null
     private val saveQueue: ArrayDeque<Pair<String, String>> = ArrayDeque()
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val ocrExecutor = Executors.newFixedThreadPool(2)
+    private lateinit var backPressedCallback: OnBackPressedCallback
 
-    // ── Fase 1: Archivos compartidos / abiertos desde Android ──
+    // ── Fase 1: Archivos compartidos / abiertos desde Android (thread-safe) ──
     private data class IncomingItem(val file: File, val name: String, val mime: String, val url: String)
-    private val incomingRegistry = LinkedHashMap<String, IncomingItem>()
-    private var pendingIncomingJson: String? = null
+    private val incomingRegistry = ConcurrentHashMap<String, IncomingItem>()
+    private val incomingSeq = AtomicInteger(0)
+    @Volatile private var pendingIncomingJson: String? = null
 
     // ── Fase 2: Captura de cámara de alta resolución para Escáner estilo Lens ──
-    private val scanRegistry = LinkedHashMap<String, File>()
+    private val scanRegistry = ConcurrentHashMap<String, File>()
     private var pendingCameraFile: File? = null
 
     // ── Impresión en Red (Descubrimiento mDNS/NsdManager + PrintManager nativo) ──
@@ -117,6 +124,9 @@ class MainActivity : AppCompatActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
     private val activeDiscoveryListeners = mutableListOf<NsdManager.DiscoveryListener>()
     private val discoveredPrinters = ConcurrentHashMap<String, JSONObject>()
+    private var printerDiscoveryStopRunnable: Runnable? = null
+    private val pendingResolveQueue = ArrayDeque<Pair<NsdServiceInfo, String>>()
+    private var isResolvingService = false
 
     // ── Motor Nativo PdfRenderer (PDFium C++ de Android · Turbo Híbrido) ──
     private class NativePdfSession(
@@ -294,18 +304,75 @@ class MainActivity : AppCompatActivity() {
 
     private val filePickerLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-            val cb = fileChooserCallback; fileChooserCallback = null
+            val cb = fileChooserCallback
+            fileChooserCallback = null
             cb ?: return@registerForActivityResult
             val uris = if (r.resultCode == Activity.RESULT_OK) {
                 val d = r.data
                 when {
-                    d?.clipData != null -> Array(d.clipData!!.itemCount) { i -> d.clipData!!.getItemAt(i).uri }
-                    d?.data != null     -> arrayOf(d.data!!)
-                    else                -> null
+                    d?.clipData != null -> {
+                        val list = ArrayList<Uri>(d.clipData!!.itemCount)
+                        for (i in 0 until d.clipData!!.itemCount) {
+                            d.clipData!!.getItemAt(i).uri?.let { list.add(it) }
+                        }
+                        if (list.isNotEmpty()) list.toTypedArray() else null
+                    }
+                    d?.data != null -> arrayOf(d.data!!)
+                    else            -> null
                 }
             } else null
-            cb.onReceiveValue(uris)
+            runCatching { cb.onReceiveValue(uris) }
+                .onFailure { Log.w(TAG, "Error entregando resultado de selector de archivos: ${it.message}") }
         }
+
+    private fun resolveChooserMimeTypes(acceptTypes: Array<String>?): Pair<String, Array<String>?> {
+        if (acceptTypes == null || acceptTypes.isEmpty()) return "*/*" to null
+        val mimes = LinkedHashSet<String>()
+        var allowAny = false
+        val mimeMap = MimeTypeMap.getSingleton()
+
+        for (rawEntry in acceptTypes) {
+            for (token in rawEntry.split(",")) {
+                val t = token.trim().lowercase()
+                if (t.isEmpty()) continue
+                when {
+                    t == "*/*" || t == "*" -> allowAny = true
+                    t.startsWith(".") -> {
+                        val ext = t.removePrefix(".")
+                        when (ext) {
+                            "pdf" -> mimes.add("application/pdf")
+                            "jpg", "jpeg" -> mimes.add("image/jpeg")
+                            "png" -> mimes.add("image/png")
+                            "webp" -> mimes.add("image/webp")
+                            "gif" -> mimes.add("image/gif")
+                            "bmp" -> mimes.add("image/bmp")
+                            "epdf" -> allowAny = true // Extensión propia de bóveda: abrir con */* para que Android no la bloquee
+                            else -> {
+                                val mapped = mimeMap.getMimeTypeFromExtension(ext)
+                                if (!mapped.isNullOrBlank()) mimes.add(mapped) else allowAny = true
+                            }
+                        }
+                    }
+                    t.contains("/") -> {
+                        if (t == "application/octet-stream") {
+                            // En Android SAF muchos archivos .epdf / .pdf binarios solo son seleccionables con */*
+                            allowAny = true
+                        } else {
+                            mimes.add(t)
+                        }
+                    }
+                    else -> {
+                        val mapped = mimeMap.getMimeTypeFromExtension(t)
+                        if (!mapped.isNullOrBlank()) mimes.add(mapped) else allowAny = true
+                    }
+                }
+            }
+        }
+
+        if (allowAny || mimes.isEmpty()) return "*/*" to null
+        if (mimes.size == 1) return mimes.first() to null
+        return "*/*" to mimes.toTypedArray()
+    }
 
     private val saveLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -357,6 +424,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(webView)
         setupWebView()
         setupBackPressedHandler()
+        purgeStaleCacheAsync(maxAgeMs = 12L * 60L * 60L * 1000L)
         handleIncomingIntent(intent)
         loadStart()
         webView.postDelayed({ isPageReady = true }, 1500L)
@@ -406,61 +474,64 @@ class MainActivity : AppCompatActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         val uris = extractUrisFromIntent(intent)
         if (uris.isEmpty()) return
-
-        val dir = File(cacheDir, "incoming").apply { mkdirs() }
-        val jsonArr = JSONArray()
         val intentMime = intent?.type ?: ""
 
-        for (uri in uris) {
-            runCatching {
-                val rawName = displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "documento.pdf"
-                val detectedMime = contentResolver.getType(uri)
-                    ?: if (rawName.endsWith(".pdf", true)) "application/pdf"
-                    else if (intentMime.isNotBlank() && intentMime != "*/*") intentMime
-                    else "application/pdf"
+        // Copiar archivos entrantes en hilo de E/S para evitar congelamientos / ANR en PDFs grandes
+        ioExecutor.execute {
+            val dir = File(cacheDir, "incoming").apply { mkdirs() }
+            val jsonArr = JSONArray()
 
-                val ext = when {
-                    detectedMime.contains("pdf", true) -> "pdf"
-                    detectedMime.contains("png", true) -> "png"
-                    detectedMime.contains("webp", true) -> "webp"
-                    detectedMime.contains("image", true) -> "jpg"
-                    else -> "bin"
+            for (uri in uris) {
+                runCatching {
+                    val rawName = displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "documento.pdf"
+                    val detectedMime = contentResolver.getType(uri)
+                        ?: if (rawName.endsWith(".pdf", true)) "application/pdf"
+                        else if (intentMime.isNotBlank() && intentMime != "*/*") intentMime
+                        else "application/pdf"
+
+                    val ext = when {
+                        detectedMime.contains("pdf", true) -> "pdf"
+                        detectedMime.contains("png", true) -> "png"
+                        detectedMime.contains("webp", true) -> "webp"
+                        detectedMime.contains("image", true) -> "jpg"
+                        else -> "bin"
+                    }
+                    val id = "in_${System.currentTimeMillis()}_${incomingSeq.incrementAndGet()}.$ext"
+                    val outFile = File(dir, id)
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        outFile.outputStream().use { output -> input.copyTo(output) }
+                    } ?: return@runCatching
+
+                    if (outFile.length() <= 0L) {
+                        outFile.delete()
+                        return@runCatching
+                    }
+
+                    val url = "$ASSET_ORIGIN/incoming/$id"
+                    val item = IncomingItem(outFile, rawName, detectedMime, url)
+                    incomingRegistry[id] = item
+                    jsonArr.put(JSONObject().apply {
+                        put("url", url)
+                        put("name", rawName)
+                        put("mime", detectedMime)
+                        put("size", outFile.length())
+                    })
+                    Log.d(TAG, "Archivo entrante listo: $rawName ($detectedMime, ${outFile.length()} bytes)")
+                }.onFailure {
+                    Log.e(TAG, "Error leyendo URI entrante $uri: ${it.message}")
                 }
-                val id = "in_${System.currentTimeMillis()}_${incomingRegistry.size}.$ext"
-                val outFile = File(dir, id)
-                contentResolver.openInputStream(uri)?.use { input ->
-                    outFile.outputStream().use { output -> input.copyTo(output) }
-                } ?: return@runCatching
-
-                if (outFile.length() <= 0L) {
-                    outFile.delete()
-                    return@runCatching
-                }
-
-                val url = "$ASSET_ORIGIN/incoming/$id"
-                val item = IncomingItem(outFile, rawName, detectedMime, url)
-                incomingRegistry[id] = item
-                jsonArr.put(JSONObject().apply {
-                    put("url", url)
-                    put("name", rawName)
-                    put("mime", detectedMime)
-                    put("size", outFile.length())
-                })
-                Log.d(TAG, "Archivo entrante listo: $rawName ($detectedMime, ${outFile.length()} bytes)")
-            }.onFailure {
-                Log.e(TAG, "Error leyendo URI entrante $uri: ${it.message}")
             }
-        }
 
-        if (jsonArr.length() == 0) {
-            toast("No se pudo leer el archivo compartido")
-            return
-        }
-
-        val payload = jsonArr.toString()
-        pendingIncomingJson = payload
-        if (isWebAppLoaded) {
-            dispatchIncomingToWebView()
+            runOnUiThread {
+                if (jsonArr.length() == 0) {
+                    toast("No se pudo leer el archivo compartido")
+                    return@runOnUiThread
+                }
+                pendingIncomingJson = jsonArr.toString()
+                if (isWebAppLoaded) {
+                    dispatchIncomingToWebView()
+                }
+            }
         }
     }
 
@@ -557,33 +628,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                    runCatching {
-                        @Suppress("DEPRECATION")
-                        mgr.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                            override fun onResolveFailed(si: NsdServiceInfo, errorCode: Int) {
-                                Log.w(TAG, "No se resolvió impresora ${si.serviceName}: $errorCode")
-                            }
-
-                            override fun onServiceResolved(resolved: NsdServiceInfo) {
-                                @Suppress("DEPRECATION")
-                                val host = resolved.host?.hostAddress ?: return
-                                val port = resolved.port
-                                val name = resolved.serviceName ?: "Impresora de red"
-                                val id = "${host}_${port}_${svcType}"
-                                val obj = JSONObject().apply {
-                                    put("id", id)
-                                    put("name", name)
-                                    put("host", host)
-                                    put("port", port)
-                                    put("protocol", protoLabel)
-                                    put("serviceType", svcType)
-                                    put("supportsRaw", svcType.contains("pdl-datastream"))
-                                }
-                                discoveredPrinters[id] = obj
-                                emitDiscoveredPrinters()
-                            }
-                        })
-                    }
+                    enqueueServiceResolve(serviceInfo, protoLabel)
                 }
 
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
@@ -601,14 +646,79 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Detener automáticamente después de 7 segundos para ahorrar batería
-        webView.postDelayed({
+        // Detener automáticamente después de 7 segundos (cancelable si se inicia otra búsqueda)
+        val stopTask = Runnable {
+            printerDiscoveryStopRunnable = null
             stopNetworkPrinterDiscovery()
             notifyPrinterScanStatus("done", "Búsqueda completada (${discoveredPrinters.size} encontradas)")
-        }, 7000L)
+        }
+        printerDiscoveryStopRunnable = stopTask
+        webView.postDelayed(stopTask, 7000L)
+    }
+
+    private fun enqueueServiceResolve(serviceInfo: NsdServiceInfo, protoLabel: String) {
+        synchronized(pendingResolveQueue) {
+            pendingResolveQueue.addLast(serviceInfo to protoLabel)
+            if (!isResolvingService) {
+                isResolvingService = true
+                resolveNextQueuedServiceLocked()
+            }
+        }
+    }
+
+    private fun resolveNextQueuedServiceLocked() {
+        val mgr = nsdManager
+        val next = if (pendingResolveQueue.isNotEmpty()) pendingResolveQueue.removeFirst() else null
+        if (mgr == null || next == null) {
+            isResolvingService = false
+            return
+        }
+        val (serviceInfo, protoLabel) = next
+        val svcType = serviceInfo.serviceType ?: "_ipp._tcp."
+        runCatching {
+            @Suppress("DEPRECATION")
+            mgr.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                override fun onResolveFailed(si: NsdServiceInfo, errorCode: Int) {
+                    Log.w(TAG, "No se resolvió impresora ${si.serviceName}: $errorCode")
+                    synchronized(pendingResolveQueue) { resolveNextQueuedServiceLocked() }
+                }
+
+                override fun onServiceResolved(resolved: NsdServiceInfo) {
+                    @Suppress("DEPRECATION")
+                    val host = resolved.host?.hostAddress
+                    if (!host.isNullOrBlank()) {
+                        val port = resolved.port
+                        val name = resolved.serviceName ?: "Impresora de red"
+                        val id = "${host}_${port}_${svcType}"
+                        val obj = JSONObject().apply {
+                            put("id", id)
+                            put("name", name)
+                            put("host", host)
+                            put("port", port)
+                            put("protocol", protoLabel)
+                            put("serviceType", svcType)
+                            put("supportsRaw", svcType.contains("pdl-datastream"))
+                        }
+                        discoveredPrinters[id] = obj
+                        emitDiscoveredPrinters()
+                    }
+                    synchronized(pendingResolveQueue) { resolveNextQueuedServiceLocked() }
+                }
+            })
+        }.onFailure {
+            resolveNextQueuedServiceLocked()
+        }
     }
 
     private fun stopNetworkPrinterDiscovery() {
+        printerDiscoveryStopRunnable?.let {
+            if (::webView.isInitialized) webView.removeCallbacks(it)
+        }
+        printerDiscoveryStopRunnable = null
+        synchronized(pendingResolveQueue) {
+            pendingResolveQueue.clear()
+            isResolvingService = false
+        }
         val mgr = nsdManager
         if (mgr != null) {
             for (l in activeDiscoveryListeners) {
@@ -738,28 +848,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolveSafeLanPrinterTarget(host: String, port: Int): InetAddress? {
+        if (port !in setOf(9100, 9101, 9102, 515, 631)) return null
+        return runCatching {
+            val addr = InetAddress.getByName(host)
+            val ok = !addr.isLoopbackAddress && !addr.isAnyLocalAddress &&
+                (addr.isSiteLocalAddress || addr.isLinkLocalAddress)
+            if (ok) addr else null
+        }.getOrNull()
+    }
+
     private fun sendRawPdfToNetworkPrinter(pdfFile: File, host: String, port: Int, jobName: String, opts: JSONObject) {
-        Thread {
+        ioExecutor.execute {
+            val validatedAddr = resolveSafeLanPrinterTarget(host, port)
+            if (validatedAddr == null) {
+                Log.w(TAG, "Bloqueado envío TCP fuera de LAN/puerto seguro: $host:$port")
+                runOnUiThread {
+                    toast("Destino no es impresora LAN válida; usando cola del sistema...")
+                    printPdfWithSystemManager(pdfFile, jobName, opts)
+                }
+                return@execute
+            }
             runCatching {
                 Socket().use { sock ->
-                    sock.connect(InetSocketAddress(host, port), 4500)
+                    sock.soTimeout = 10_000
+                    sock.connect(InetSocketAddress(validatedAddr, port), 4500)
                     sock.getOutputStream().use { out ->
                         FileInputStream(pdfFile).use { input -> input.copyTo(out) }
                         out.flush()
                     }
                 }
-                runOnUiThread { toast("Enviado a impresora $host:$port") }
+                runOnUiThread { toast("Enviado a impresora ${validatedAddr.hostAddress}:$port") }
             }.onFailure {
                 runOnUiThread {
                     toast("Envío directo no aceptado; abriendo impresora del sistema...")
                     printPdfWithSystemManager(pdfFile, jobName, opts)
                 }
             }
-        }.start()
+        }
     }
 
     private fun setupBackPressedHandler() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        backPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 webView.evaluateJavascript(
                     "(function(){return window.__EENIGMA_HANDLE_BACK__ ? !!window.__EENIGMA_HANDLE_BACK__() : false;})()"
@@ -770,10 +900,20 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
+                        // Re-habilitar inmediatamente por si Android 12+ solo mueve la tarea a segundo plano
+                        webView.post { if (::backPressedCallback.isInitialized) backPressedCallback.isEnabled = true }
                     }
                 }
             }
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, backPressedCallback)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::backPressedCallback.isInitialized) {
+            backPressedCallback.isEnabled = true
+        }
     }
 
     private fun loadStart() {
@@ -822,7 +962,7 @@ class MainActivity : AppCompatActivity() {
                 domStorageEnabled = true
                 databaseEnabled = true
                 allowFileAccess = false
-                allowContentAccess = true
+                allowContentAccess = false
 
                 setSupportZoom(false)
                 builtInZoomControls = false
@@ -903,8 +1043,16 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    if (!url.startsWith(ASSET_ORIGIN + "/")) {
-                        Log.d(TAG, "Petición externa: $url")
+                    if (!url.startsWith(ASSET_ORIGIN + "/") && !url.startsWith("data:") && !url.startsWith("blob:")) {
+                        Log.w(TAG, "Bloqueada petición externa desde WebView (100% offline): $url")
+                        return WebResourceResponse(
+                            "text/plain",
+                            "UTF-8",
+                            403,
+                            "Blocked Offline",
+                            emptyMap(),
+                            ByteArrayInputStream(ByteArray(0))
+                        )
                     }
 
                     val localAsset = when {
@@ -981,6 +1129,30 @@ class MainActivity : AppCompatActivity() {
                     Log.e(TAG, "WebView error: ${err?.description} en ${req?.url}")
                     if (req?.isForMainFrame == true) isPageReady = true
                 }
+
+                override fun onRenderProcessGone(v: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                    val crashed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detail?.didCrash() == true else true
+                    Log.e(TAG, "WebView render process gone (didCrash=$crashed); recuperando sesión sin cerrar la app")
+                    runOnUiThread {
+                        toast("Memoria recuperada automáticamente. Recargando interfaz...")
+                        runCatching {
+                            fileChooserCallback = null
+                            isWebAppLoaded = false
+                            val oldView = webView
+                            val newView = WebView(this@MainActivity).apply {
+                                setBackgroundColor(Color.parseColor("#0D0F14"))
+                            }
+                            webView = newView
+                            setContentView(newView)
+                            runCatching { oldView.destroy() }
+                            setupWebView()
+                            loadStart()
+                        }.onFailure { err ->
+                            Log.e(TAG, "Error recuperando WebView: ${err.message}")
+                        }
+                    }
+                    return true
+                }
             }
 
             webChromeClient = object : WebChromeClient() {
@@ -992,18 +1164,56 @@ class MainActivity : AppCompatActivity() {
                 override fun onShowFileChooser(
                     v: WebView?, cb: ValueCallback<Array<Uri>>?, params: FileChooserParams?
                 ): Boolean {
-                    fileChooserCallback?.onReceiveValue(null)
-                    fileChooserCallback = cb
-                    val mime = params?.acceptTypes?.firstOrNull { it.isNotBlank() } ?: "*/*"
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = mime
-                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(mime))
-                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
-                            params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+                    // Si había un callback colgado de una llamada anterior, cerrarlo de forma segura
+                    val prev = fileChooserCallback
+                    fileChooserCallback = null
+                    if (prev != null && prev !== cb) {
+                        runCatching { prev.onReceiveValue(null) }
                     }
-                    return runCatching { filePickerLauncher.launch(intent); true }
-                        .getOrElse { cb?.onReceiveValue(null); fileChooserCallback = null; false }
+                    fileChooserCallback = cb
+
+                    val (primaryMime, extraMimes) = resolveChooserMimeTypes(params?.acceptTypes)
+                    val allowMultiple = params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+
+                    val docIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        type = primaryMime
+                        if (extraMimes != null && extraMimes.isNotEmpty()) {
+                            putExtra(Intent.EXTRA_MIME_TYPES, extraMimes)
+                        }
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+                    }
+
+                    val launched = runCatching {
+                        filePickerLauncher.launch(docIntent)
+                        true
+                    }.getOrElse { err ->
+                        Log.w(TAG, "ACTION_OPEN_DOCUMENT falló ($primaryMime): ${err.message}; probando ACTION_GET_CONTENT")
+                        val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+                        }
+                        runCatching {
+                            filePickerLauncher.launch(fallbackIntent)
+                            true
+                        }.getOrElse { err2 ->
+                            Log.e(TAG, "No se pudo abrir el selector de archivos: ${err2.message}")
+                            toast("No se pudo abrir el gestor de archivos")
+                            false
+                        }
+                    }
+
+                    if (!launched) {
+                        // IMPORTANTE: al devolver false, Chromium cancela `cb` internamente.
+                        // NUNCA invocar cb.onReceiveValue(null) aquí o WebView crashea con:
+                        // IllegalStateException: Duplicate showFileChooser result
+                        fileChooserCallback = null
+                        return false
+                    }
+                    return true
                 }
             }
 
@@ -1027,7 +1237,21 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun shareBase64Pdf(base64: String, filename: String): Boolean = runCatching {
-            val f = File(cacheDir, filename).apply { writeBytes(Base64.decode(base64, Base64.DEFAULT)) }
+            val sharedDir = File(cacheDir, "shared").apply { mkdirs() }
+            val cleanName = filename
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .trimStart('.')
+                .ifBlank { "EEnigmaPDF_compartido.pdf" }
+            val finalName = if (cleanName.endsWith(".pdf", true)) cleanName else "$cleanName.pdf"
+            val f = File(sharedDir, finalName)
+            val canonicalDir = sharedDir.canonicalPath + File.separator
+            if (!f.canonicalPath.startsWith(canonicalDir)) {
+                Log.w(TAG, "Bloqueado intento de ruta inválida en shareBase64Pdf: $filename")
+                return@runCatching false
+            }
+            f.writeBytes(Base64.decode(base64, Base64.DEFAULT))
             val uri = FileProvider.getUriForFile(this@MainActivity, "${BuildConfig.APPLICATION_ID}.fileprovider", f)
             runOnUiThread {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
@@ -1084,7 +1308,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun runOcrBase64(base64: String, reqId: String) {
-            Thread {
+            ocrExecutor.execute {
                 runCatching {
                     val clean = if (base64.contains(",")) base64.substringAfter(",") else base64
                     val bytes = Base64.decode(clean, Base64.DEFAULT)
@@ -1145,7 +1369,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     deliverOcrResult(reqId, out.toString())
                 }
-            }.start()
+            }
         }
 
         @JavascriptInterface
@@ -1263,6 +1487,9 @@ class MainActivity : AppCompatActivity() {
             filename.endsWith(".png", true)  -> "image/png"
             filename.endsWith(".webp", true) -> "image/webp"
             filename.endsWith(".jpg", true) || filename.endsWith(".jpeg", true) -> "image/jpeg"
+            filename.endsWith(".svg", true)  -> "image/svg+xml"
+            filename.endsWith(".json", true) -> "application/json"
+            filename.endsWith(".txt", true)  -> "text/plain"
             else -> "application/octet-stream"
         }
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -1292,6 +1519,30 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    private fun purgeStaleCacheAsync(maxAgeMs: Long) {
+        ioExecutor.execute {
+            runCatching {
+                val cutoff = System.currentTimeMillis() - maxAgeMs
+                val dirs = listOf("incoming", "scans", "print_jobs", "shared", "native_pdfs")
+                for (name in dirs) {
+                    val dir = File(cacheDir, name)
+                    if (!dir.exists() || !dir.isDirectory) continue
+                    dir.listFiles()?.forEach { child ->
+                        if (child.lastModified() < cutoff) {
+                            runCatching { child.deleteRecursively() }
+                        }
+                    }
+                }
+                // Limpiar archivos PDF sueltos antiguos dejados en raíz de cacheDir por versiones previas
+                cacheDir.listFiles()?.forEach { child ->
+                    if (child.isFile && child.name.endsWith(".pdf", true) && child.lastModified() < cutoff) {
+                        runCatching { child.delete() }
+                    }
+                }
+            }
+        }
+    }
+
     override fun onDestroy() {
         stopNetworkPrinterDiscovery()
         nativePdfSessions.values.forEach { it.closeQuietly() }
@@ -1301,7 +1552,17 @@ class MainActivity : AppCompatActivity() {
         nativePdfUploadStreams.clear()
         nativePdfUploadFiles.values.forEach { runCatching { it.delete() } }
         nativePdfUploadFiles.clear()
+        // Purgar temporales expirados (>1 hora) de impresión/compartir antes de cerrar
+        runCatching {
+            val cutoff = System.currentTimeMillis() - (60L * 60L * 1000L)
+            listOf("print_jobs", "shared").forEach { name ->
+                File(cacheDir, name).listFiles()?.forEach { f ->
+                    if (f.lastModified() < cutoff) runCatching { f.deleteRecursively() }
+                }
+            }
+        }
         ioExecutor.shutdownNow()
+        ocrExecutor.shutdownNow()
         webView.stopLoading(); webView.destroy()
         super.onDestroy()
     }

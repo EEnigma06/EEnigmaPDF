@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- PLAN A: permiso de red concedido.
-         Permite que el guardián offline cargue PDF.js y jspdf desde CDN
-         mientras la estantería local se puebla correctamente.
-         Cuando las tres copias locales funcionen sin errores,
-         elimine esta línea para restaurar la privacidad total por arquitectura. -->
+    <!-- Permisos de red local (LAN) usados exclusivamente para descubrir e imprimir
+         en impresoras Wi-Fi de la red local (mDNS/IPP/9100). El WebView bloquea
+         cualquier petición HTTP/HTTPS externa (403) y aplica CSP estricto 100% local. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -22,6 +20,8 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher_eenigma"

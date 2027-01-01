@@ -70,6 +70,11 @@ pub extern "C" fn wasm_dealloc(ptr: *mut u8, size: usize) {
 }
 
 #[inline(always)]
+fn rgba_byte_len(w: usize, h: usize) -> Option<usize> {
+    w.checked_mul(h)?.checked_mul(4)
+}
+
+#[inline(always)]
 fn clamp_u8(v: f32) -> u8 {
     if v <= 0.0 {
         0
@@ -93,8 +98,12 @@ pub extern "C" fn detect_document_corners(
     if rgba_ptr.is_null() || out_f32_ptr.is_null() || w < 24 || h < 24 {
         return 0;
     }
-    let n = w * h;
-    let data = unsafe { slice::from_raw_parts(rgba_ptr, n * 4) };
+    let byte_len = match rgba_byte_len(w, h) {
+        Some(len) => len,
+        None => return 0,
+    };
+    let n = byte_len / 4;
+    let data = unsafe { slice::from_raw_parts(rgba_ptr, byte_len) };
     let mut lum = vec![0u8; n];
     let mut sat = vec![0u8; n];
     let mut hist = [0u32; 256];
@@ -454,8 +463,16 @@ pub extern "C" fn warp_perspective(
     let h3 = h[3] as f32; let h4 = h[4] as f32; let h5 = h[5] as f32;
     let h6 = h[6] as f32; let h7 = h[7] as f32; let h8 = h[8] as f32;
 
-    let s_data = unsafe { slice::from_raw_parts(src_ptr, sw * sh * 4) };
-    let o_data = unsafe { slice::from_raw_parts_mut(dst_ptr, dw * dh * 4) };
+    let src_len = match rgba_byte_len(sw, sh) {
+        Some(len) => len,
+        None => return 0,
+    };
+    let dst_len = match rgba_byte_len(dw, dh) {
+        Some(len) => len,
+        None => return 0,
+    };
+    let s_data = unsafe { slice::from_raw_parts(src_ptr, src_len) };
+    let o_data = unsafe { slice::from_raw_parts_mut(dst_ptr, dst_len) };
     let max_x = (sw - 1) as i32;
     let max_y = (sh - 1) as i32;
     let sw4 = sw * 4;
@@ -526,7 +543,10 @@ pub extern "C" fn apply_lens_filter(
     if rgba_ptr.is_null() || w == 0 || h == 0 {
         return 0;
     }
-    let len = w * h * 4;
+    let len = match rgba_byte_len(w, h) {
+        Some(v) => v,
+        None => return 0,
+    };
     let d = unsafe { slice::from_raw_parts_mut(rgba_ptr, len) };
     let has_bg = !bg_ptr.is_null();
     let bg = if has_bg {
@@ -535,9 +555,10 @@ pub extern "C" fn apply_lens_filter(
         &[]
     };
 
-    let c_factor = (259.0 * (contr * 2.2 + 255.0)) / (255.0 * (259.0 - contr * 2.2));
-    let b_off = bright * 1.8;
-    let adjust_bc = contr != 0.0 || bright != 0.0;
+    let safe_contr = contr.clamp(-100.0, 100.0);
+    let c_factor = (259.0 * (safe_contr * 2.2 + 255.0)) / (255.0 * (259.0 - safe_contr * 2.2));
+    let b_off = bright.clamp(-100.0, 100.0) * 1.8;
+    let adjust_bc = safe_contr != 0.0 || bright != 0.0;
 
     // LUT precalculada de brillo/contraste (elimina millones de multiplicaciones flotantes)
     let mut bc_lut = [0u8; 256];
@@ -666,12 +687,16 @@ pub extern "C" fn apply_page_filter(
     if rgba_ptr.is_null() || w == 0 || h == 0 {
         return 0;
     }
-    let len = w * h * 4;
+    let len = match rgba_byte_len(w, h) {
+        Some(v) => v,
+        None => return 0,
+    };
     let d = unsafe { slice::from_raw_parts_mut(rgba_ptr, len) };
-    let c_factor = (259.0 * (contr + 255.0)) / (255.0 * (259.0 - contr));
-    let b_off = bright * 2.55;
+    let safe_contr = contr.clamp(-200.0, 200.0);
+    let c_factor = (259.0 * (safe_contr + 255.0)) / (255.0 * (259.0 - safe_contr));
+    let b_off = bright.clamp(-100.0, 100.0) * 2.55;
     let has_b = bright != 0.0;
-    let has_c = contr != 0.0;
+    let has_c = safe_contr != 0.0;
 
     // Precomputar LUT combinada brillo + contraste
     let mut bc_lut = [0u8; 256];
@@ -781,10 +806,14 @@ pub extern "C" fn build_bg_illumination(
     if src_ptr.is_null() || out_ptr.is_null() || sw < 4 || sh < 4 {
         return 0;
     }
+    let src_len = match rgba_byte_len(sw, sh) {
+        Some(v) => v,
+        None => return 0,
+    };
     let bw = 64usize.min(sw);
     let bh = ((sh * bw) / sw).max(16).min(sh);
-    let s_data = unsafe { slice::from_raw_parts(src_ptr, sw * sh * 4) };
-    let o_data = unsafe { slice::from_raw_parts_mut(out_ptr, sw * sh * 4) };
+    let s_data = unsafe { slice::from_raw_parts(src_ptr, src_len) };
+    let o_data = unsafe { slice::from_raw_parts_mut(out_ptr, src_len) };
 
     // 1) Downsample por área (promedio de bloque para eliminar texto fino)
     let mut small = vec![0u8; bw * bh * 4];
@@ -939,7 +968,10 @@ pub extern "C" fn apply_unsharp_mask(
     if rgba_ptr.is_null() || w < 3 || h < 3 || amount <= 0.0 {
         return 0;
     }
-    let len = w * h * 4;
+    let len = match rgba_byte_len(w, h) {
+        Some(v) => v,
+        None => return 0,
+    };
     let d = unsafe { slice::from_raw_parts_mut(rgba_ptr, len) };
     let copy = d.to_vec();
     let amt = amount.clamp(0.0, 2.0);
@@ -990,15 +1022,19 @@ pub extern "C" fn fast_pixelate_region(
     if rgba_ptr.is_null() || w == 0 || h == 0 || rw == 0 || rh == 0 {
         return 0;
     }
+    let len = match rgba_byte_len(w, h) {
+        Some(v) => v,
+        None => return 0,
+    };
     let x0 = rx.min(w);
     let y0 = ry.min(h);
-    let x1 = (rx + rw).min(w);
-    let y1 = (ry + rh).min(h);
+    let x1 = rx.saturating_add(rw).min(w);
+    let y1 = ry.saturating_add(rh).min(h);
     if x1 <= x0 || y1 <= y0 {
         return 0;
     }
     let bs = block_size.clamp(2, 64);
-    let d = unsafe { slice::from_raw_parts_mut(rgba_ptr, w * h * 4) };
+    let d = unsafe { slice::from_raw_parts_mut(rgba_ptr, len) };
 
     let mut by = y0;
     while by < y1 {

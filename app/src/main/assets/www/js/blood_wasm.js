@@ -507,6 +507,61 @@
         }
     }
 
+    /**
+     * Laboratorio Espectral Forense en Blood WASM:
+     * mode: 1=mic_yellow, 2=thermal_rescue, 3=ela_anomalies, 4=lsb_plane
+     */
+    function spectralEnhance(rgba, w, h, mode, gainPct) {
+        if (!ready || !wasm || !rgba || !w || !h || typeof wasm.blood_spectral_enhance !== 'function') return false;
+        try {
+            var t0 = performance.now();
+            var bytes = w * h * 4;
+            var ptr = ensureBuf(slotA, bytes);
+            if (!ptr) return false;
+            new Uint8Array(wasm.memory.buffer, ptr, bytes).set(rgba);
+            var ok = wasm.blood_spectral_enhance(ptr, bytes, w >>> 0, h >>> 0, (mode || 2) >>> 0, (gainPct || 160) >>> 0) >>> 0;
+            if (!ok) return false;
+            rgba.set(new Uint8Array(wasm.memory.buffer, ptr, bytes));
+            opsCount++;
+            totalMs += (performance.now() - t0);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * Comparador visual píxel a píxel entre dos imágenes RGBA del mismo tamaño en Blood WASM.
+     * Devuelve { changed, total, similarityPct, diffRgba }.
+     */
+    function visualDiff(rgbaA, rgbaB, threshold) {
+        if (!ready || !wasm || !rgbaA || !rgbaB || rgbaA.length !== rgbaB.length || typeof wasm.blood_visual_diff !== 'function') return null;
+        try {
+            var t0 = performance.now();
+            var bytes = rgbaA.length;
+            var pA = ensureBuf(slotA, bytes);
+            var pB = ensureBuf(slotB, bytes);
+            var pOut = ensureBuf(slotC, bytes);
+            if (!pA || !pB || !pOut) return null;
+            new Uint8Array(wasm.memory.buffer, pA, bytes).set(rgbaA);
+            new Uint8Array(wasm.memory.buffer, pB, bytes).set(rgbaB);
+            var changed = wasm.blood_visual_diff(pA, bytes, pB, bytes, pOut, bytes, (threshold || 22) >>> 0) >>> 0;
+            var diffRgba = new Uint8ClampedArray(bytes);
+            diffRgba.set(new Uint8Array(wasm.memory.buffer, pOut, bytes));
+            var total = bytes >>> 2;
+            opsCount++;
+            totalMs += (performance.now() - t0);
+            return {
+                changed: changed,
+                total: total,
+                similarityPct: total > 0 ? Math.max(0, Math.min(100, ((total - changed) / total) * 100)) : 100,
+                diffRgba: diffRgba
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+
     window.EEnigmaBlood = {
         isReady: function () { return ready; },
         version: version,
@@ -523,6 +578,8 @@
         archSnapDrag: archSnapDrag,
         diagramBoundsFit: diagramBoundsFit,
         diagramViewportCull: diagramViewportCull,
+        spectralEnhance: spectralEnhance,
+        visualDiff: visualDiff,
         stats: function () {
             return { ready: ready, version: versionNum, ops: opsCount, totalMs: Math.round(totalMs) };
         }
