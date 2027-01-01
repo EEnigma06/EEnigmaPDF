@@ -138,26 +138,27 @@ Accesibles tanto desde el botón dedicado en el inicio como desde **Editar → M
 
 ---
 
-## 📱 Capturas de pantalla
+## 📱 Capturas de pantalla (v3.0.3 · Tema Phoenix)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap01.jpg" width="215" alt="EEnigmaPDF - Captura 01" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap02.jpg" width="215" alt="EEnigmaPDF - Captura 02" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap03.jpg" width="215" alt="EEnigmaPDF - Captura 03" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap04.jpg" width="215" alt="EEnigmaPDF - Captura 04" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap01.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Pantalla principal Tema Phoenix" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap02.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Escudo Antimalware PHOENIX.SHIELD (6 capas)" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap03.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Vista de páginas y barra rápida" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap04.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Menú Archivo completo" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap05.jpg" width="215" alt="EEnigmaPDF - Captura 05" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap06.jpg" width="215" alt="EEnigmaPDF - Captura 06" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap07.jpg" width="215" alt="EEnigmaPDF - Captura 07" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap08.jpg" width="215" alt="EEnigmaPDF - Captura 08" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap05.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Menú Editar (Studio, Arquitecto, Diagrama y Forense)" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap06.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Menú Documento y herramientas" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap07.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Navegador avanzado de páginas" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap08.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Estudio de Impresión Wi-Fi estilo Word" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap09.jpg" width="215" alt="EEnigmaPDF - Modo Diagrama Pro: Mapa Mental" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap10.jpg" width="215" alt="EEnigmaPDF - Modo Diagrama Pro: Diagrama de Flujo ISO" />
-  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap11.jpg" width="215" alt="EEnigmaPDF - Modo Diagrama Pro: Organigrama Ejecutivo" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap09.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Suite de 8 Herramientas Forenses" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap10.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Modo Diagrama Pro (Hoja de Ruta)" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap11.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Modo Studio Pro multipágina" />
+  <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/Cap12.jpg?v=303" width="215" alt="EEnigmaPDF v3.0.3 - Modo Arquitecto estructural" />
 </p>
 
 ---
