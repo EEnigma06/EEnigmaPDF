@@ -53,8 +53,8 @@
   <img src="https://img.shields.io/badge/Motor-Rust_%2B_Blood_WASM_%2B_Kotlin-F59E0B?style=for-the-badge&logoColor=0D0F14" alt="Rust + Blood WASM + Kotlin" />
   <img src="https://img.shields.io/badge/Escudo-PHOENIX.SHIELD_6_Capas-16A34A?style=for-the-badge" alt="PHOENIX.SHIELD Antimalware 6 Capas" />
   <img src="https://img.shields.io/badge/Anuncios-Cero-153A54?style=for-the-badge" alt="Sin Anuncios" />
-  <a href="https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111">
-    <img src="https://img.shields.io/badge/VirusTotal-0%2F68_Limpio-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal: 0/68 Limpio" />
+  <a href="https://www.virustotal.com/gui/file/fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310">
+    <img src="https://img.shields.io/badge/VirusTotal-66%2F67_Limpio_(1_FP_explicado)-16A34A?style=for-the-badge&logo=virustotal&logoColor=FFFFFF" alt="Análisis VirusTotal v3.0.3: 66/67 Limpio (1 falso positivo explicado)" />
   </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-16A34A?style=for-the-badge&logo=gnu&logoColor=FFFFFF" alt="Licencia GNU GPL-3.0" />
@@ -201,18 +201,36 @@ Accesibles tanto desde el botón dedicado en el inicio como desde **Editar → M
 
 ---
 
-## 🛡️ Seguridad, Integridad y Transparencia (SHA-256 & VirusTotal)
-
-| Versión | Archivo | Tamaño | Huella SHA-256 oficial | Estado VirusTotal |
-| :--- | :--- | :--- | :--- | :--- |
-| **`v3.0.3` (Build 303 · Actual)** | `EEnigmaPDF.apk` | `44.78 MB` | `fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310` | Pendiente de escaneo público (mismo certificado V3.0 `EEnigma06`) |
-| **`v3.0.2` (Build 302)** | `EEnigmaPDF.apk` | `44.69 MB` | `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` | ✅ **[0 / 68 Limpio en VirusTotal ↗](https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111)** |
+## 🛡️ Seguridad, Transparencia y Certificado VirusTotal (v3.0.3)
 
 <p align="center">
-  <a href="https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111">
-    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v302.svg" width="840" alt="Certificado Oficial de Seguridad VirusTotal 0/68 Limpio - EEnigmaPDF" />
+  <a href="https://www.virustotal.com/gui/file/fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310">
+    <img src="https://raw.githubusercontent.com/EEnigma06/EEnigmaPDF/main/.github/badges/virustotal-certificate-v303.svg" width="840" alt="Certificado Oficial de Transparencia VirusTotal 66/67 Limpio (1 Falso Positivo Explicado) - EEnigmaPDF v3.0.3" />
   </a>
 </p>
+
+| Versión | Archivo | Tamaño | Huella SHA-256 oficial | Reporte VirusTotal en vivo |
+| :--- | :--- | :--- | :--- | :--- |
+| **`v3.0.3` (Build 303 · Actual)** | `EEnigmaPDF.apk` | `44.78 MB` | `fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310` | ✅ **[66 / 67 Limpio · 1 falso positivo explicado ↗](https://www.virustotal.com/gui/file/fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310)** |
+| **`v3.0.2` (Build 302)** | `EEnigmaPDF.apk` | `44.69 MB` | `22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111` | ✅ **[0 / 68 Limpio (sin PHOENIX.SHIELD) ↗](https://www.virustotal.com/gui/file/22415d84185266d9c232571617fd5ffbcdac13a15363dd6eae152cd08ffb0111)** |
+
+### 🔍 Nota Oficial de Transparencia: ¿Por qué aparece `1/67` en VirusTotal en v3.0.3?
+
+En **EEnigmaPDF** creemos en la **transparencia absoluta**: todo el código fuente de la aplicación es público bajo licencia **GNU GPL-3.0**, funciona **100% sin conexión** (el WebView bloquea peticiones externas con HTTP `403` y aplica `Content-Security-Policy` estricta local) y cualquier persona o auditor de seguridad puede revisar línea por línea el motivo exacto de estos dos falsos positivos heurísticos:
+
+1. **APK `EEnigmaPDF.apk` — `1 / 67` (`NANO-Antivirus: Trojan.Script.Expack.ynklp`)**
+   - **66 de 67 motores antivirus** (incluidos **Google, Microsoft, Kaspersky, Bitdefender, ESET, Avast, Avira, Malwarebytes, Sophos, TrendMicro y ClamAV**) reportan **0 amenazas** sobre el APK completo.
+   - **Causa exacta (colisión «antivirus detectando a otro antivirus»):** a partir de `v3.0.3` incorporamos nuestro propio motor antimalware defensivo **`PHOENIX.SHIELD`** para proteger al usuario antes de abrir PDFs desconocidos. Para detectar exploits reales en PDFs externos y realizar su autoprueba, [`app/src/main/assets/www/js/app.js`](./app/src/main/assets/www/js/app.js) contiene:
+     - Un bloque de autoprueba sintética defensiva (`selfTestEngine`, alrededor de la línea `5848`) que verifica que el escáner detecte etiquetas `/J#61vaScript`, `/Launch (cmd.exe)` y `/EmbeddedFile`.
+     - Las reglas de detección en texto plano (líneas `5951–6411`) que buscan patrones maliciosos en PDFs ajenos (`util.printf`, `Collab.collectEmailInfo`, `exportDataObject`, `app.launchURL`, `unescape()`, `powershell`, `cmd.exe`, `wscript.shell`, `mshta.exe`).
+   - El motor heurístico **NANO-Antivirus** escanea los scripts JavaScript del APK en busca de firmas de *Exploit Packs* de PDF (`Expack`) y confunde nuestra propia lista de reglas defensivas con un script malicioso. Como referencia verificable, la versión inmediatamente anterior (`v3.0.2`, antes de integrar `PHOENIX.SHIELD`) obtuvo **0 / 68** detecciones.
+
+2. **Archivo interno en pestaña *Relations*: `donation_enhancer.js` — `1 / 62` (`Microsoft: Trojan:Script/Wacatac.C!ml`)**
+   - Al inspeccionar archivos individuales dentro del APK en VirusTotal (`SHA-256: cf72853a548270bb4095046c5898841d5c3ca9fbccbed64e353c8acc77448eb4`), el clasificador de aprendizaje automático (**`!ml`** = *Machine Learning*, no firma de virus) de Microsoft marca [`app/src/main/assets/native/donation_enhancer.js`](./app/src/main/assets/native/donation_enhancer.js) (`61 / 62` limpio).
+   - **Causa exacta:** es el módulo legítimo que despliega el botón **«Apoya Mi Proyecto»** dentro de la app (muestra los códigos QR locales de PayPal y Mercado Pago, la CLABE de donación voluntaria del autor y botones para copiar al portapapeles). Al escanearse aislado fuera del contexto de la aplicación, un script que intercepta un enlace `paypal.me` e inyecta HTML con una cuenta bancaria y copiado al portapapeles dispara la heurística estadística genérica `Wacatac.C!ml`.
+   - **Verificación directa:** puedes leer el archivo íntegro y sin ofuscar aquí mismo → **[`app/src/main/assets/native/donation_enhancer.js`](./app/src/main/assets/native/donation_enhancer.js)**.
+
+> ✅ **Compromiso de código abierto:** si deseas mayor certeza, puedes auditar cada archivo en este repositorio y compilar tú mismo tu propio APK desde el código fuente oficial.
 
 ---
 

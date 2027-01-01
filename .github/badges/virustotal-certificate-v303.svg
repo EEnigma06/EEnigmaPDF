@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="314" viewBox="0 0 840 314" role="img" aria-label="Certificado de Transparencia VirusTotal 66/67 Limpio (1 Falso Positivo Explicado) - EEnigmaPDF v3.0.3">
+  <defs>
+    <linearGradient id="bgCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#111B30"/>
+      <stop offset="100%" stop-color="#0A191E"/>
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="ctaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#16A34A"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <radialGradient id="glowGreen" cx="15%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#22C55E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowGold" cx="88%" cy="18%" r="34%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="techGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Base card + ambient glows -->
+  <rect x="2" y="2" width="836" height="310" rx="20" fill="url(#bgCard)"/>
+  <rect x="2" y="2" width="836" height="310" rx="20" fill="url(#techGrid)"/>
+  <rect x="2" y="2" width="836" height="310" rx="20" fill="url(#glowGreen)"/>
+  <rect x="2" y="2" width="836" height="310" rx="20" fill="url(#glowGold)"/>
+  <rect x="2" y="2" width="836" height="310" rx="20" fill="none" stroke="url(#borderGrad)" stroke-width="2.2"/>
+  <rect x="10" y="10" width="820" height="294" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="1"/>
+
+  <!-- Left circular VirusTotal 66/67 Clean Seal -->
+  <g transform="translate(114, 152)">
+    <circle cx="0" cy="0" r="80" fill="#07131A" stroke="#1E293B" stroke-width="2"/>
+    <circle cx="0" cy="0" r="68" fill="none" stroke="#1E3A2F" stroke-width="11"/>
+    <circle cx="0" cy="0" r="68" fill="none" stroke="url(#ringGrad)" stroke-width="11" stroke-dasharray="420 12" stroke-linecap="round" transform="rotate(-82)"/>
+    <!-- Checkmark badge top right of ring -->
+    <circle cx="49" cy="-49" r="16" fill="#16A34A" stroke="#0B1120" stroke-width="3"/>
+    <path d="M 42 -49 L 47 -44 L 57 -54" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Score -->
+    <text x="0" y="-2" text-anchor="middle" fill="#4ADE80" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="38" font-weight="900">66</text>
+    <text x="0" y="20" text-anchor="middle" fill="#94A3B8" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14.5" font-weight="700">/ 67 limpios</text>
+    <text x="0" y="40" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.9">1 FALSO POSITIVO</text>
+    <text x="0" y="54" text-anchor="middle" fill="#86EFAC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="8.8" font-weight="700">EXPLICADO ABAJO</text>
+  </g>
+
+  <!-- Right Content Column -->
+  <g transform="translate(226, 0)">
+    <!-- Top eyebrow pill -->
+    <rect x="0" y="24" width="322" height="24" rx="12" fill="#14532D" fill-opacity="0.65" stroke="#22C55E" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="15" cy="36" r="4" fill="#4ADE80"/>
+    <text x="27" y="40" fill="#86EFAC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="10.8" font-weight="800" letter-spacing="0.8">TRANSPARENCIA VERIFICADA · VIRUSTOTAL</text>
+
+    <!-- Version badge on top right -->
+    <rect x="466" y="24" width="122" height="24" rx="12" fill="#F59E0B" fill-opacity="0.16" stroke="#F59E0B" stroke-opacity="0.6" stroke-width="1"/>
+    <text x="527" y="40" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="800" letter-spacing="0.5">v3.0.3 · BUILD 303</text>
+
+    <!-- Main headline -->
+    <text x="0" y="80" fill="#F8FAFC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22.5" font-weight="900" letter-spacing="-0.3">66/67 Motores Limpios · 100% Código Auditable</text>
+    <text x="0" y="102" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12.5" font-weight="500">Google, Microsoft, Kaspersky, Bitdefender, ESET, Avast y Malwarebytes: 0 amenazas en el APK</text>
+
+    <!-- Feature / Proof chips -->
+    <g transform="translate(0, 116)">
+      <rect x="0" y="0" width="132" height="25" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+      <text x="66" y="16.5" text-anchor="middle" fill="#E2E8F0" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700">APK: 44.78 MB</text>
+
+      <rect x="140" y="0" width="142" height="25" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+      <text x="211" y="16.5" text-anchor="middle" fill="#E2E8F0" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700">Firma Release V3.0</text>
+
+      <rect x="290" y="0" width="152" height="25" rx="8" fill="#3B2306" stroke="#F59E0B" stroke-opacity="0.65" stroke-width="1"/>
+      <text x="366" y="16.5" text-anchor="middle" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700">1/67 FP (NANO-AV)</text>
+
+      <rect x="450" y="0" width="138" height="25" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+      <text x="519" y="16.5" text-anchor="middle" fill="#86EFAC" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="700">GPL-3.0 · 100% Local</text>
+    </g>
+
+    <!-- Transparency Notice Box inside the certificate -->
+    <g transform="translate(0, 152)">
+      <rect x="0" y="0" width="588" height="78" rx="11" fill="#1A1508" fill-opacity="0.92" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.2"/>
+      <text x="12" y="19" fill="#FDE047" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="800" letter-spacing="0.4">NOTA DE TRANSPARENCIA · ¿POR QUÉ SALE 1/67 EN VIRUSTOTAL?</text>
+      <text x="12" y="37" fill="#E2E8F0" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11" font-weight="500">• NANO-Antivirus (Trojan.Script.Expack.ynklp): detecta las firmas defensivas y prueba interna</text>
+      <text x="20" y="52" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="10.8" font-weight="500">de nuestro propio motor antimalware PHOENIX.SHIELD (app.js) — colisión heurística clásica.</text>
+      <text x="12" y="68" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="10.8" font-weight="500">• En archivos internos: Microsoft ML marca donation_enhancer.js por inyectar tarjetas QR/CLABE.</text>
+    </g>
+
+    <!-- Bottom SHA-256 + CTA row -->
+    <g transform="translate(0, 242)">
+      <rect x="0" y="0" width="424" height="44" rx="10" fill="#070B14" stroke="#1E293B" stroke-width="1.2"/>
+      <text x="12" y="16" fill="#64748B" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.8">HUELLA CRIPTOGRÁFICA SHA-256 VERIFICADA (v3.0.3)</text>
+      <text x="12" y="34" fill="#93C5FD" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.7" font-weight="700">fe17013c238550b09957476910fa6e91333200a6e4258ab2447e9e77e838d310</text>
+
+      <!-- Clickable-style CTA pill -->
+      <rect x="436" y="0" width="152" height="44" rx="10" fill="url(#ctaGrad)"/>
+      <text x="512" y="20" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="11.5" font-weight="900">VER REPORTE</text>
+      <text x="512" y="34" text-anchor="middle" fill="#DCFCE7" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="10" font-weight="700">VirusTotal Oficial ↗</text>
+    </g>
+  </g>
+</svg>
