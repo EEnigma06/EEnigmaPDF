@@ -199,7 +199,7 @@ Accesibles tanto desde el botón dedicado en el inicio como desde **Editar → M
 ### 🔥 Niveles de Donación Voluntaria (Mercado Pago)
 
 <p align="center">
-  Elige el nivel con el que deseas impulsar <strong>EEnigmaPDF</strong> y ayudar a que siga siendo 100% gratis, sin anuncios y sin suscripciones:
+  <strong>EEnigmaPDF siempre será 100% gratis, libre y sin anuncios.</strong> Sin embargo, detrás de cada actualización, optimización y nueva herramienta hay cientos de horas de desarrollo independiente. Si esta app te resulta útil, tu aporte voluntario impulsa el avance del proyecto para seguir ofreciéndote una experiencia cada vez más rápida, segura y profesional:
 </p>
 
 <p align="center">
